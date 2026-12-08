@@ -1,7 +1,8 @@
 /**
- * Đơn giá TVV theo Tờ trình điều chỉnh HH KBL (áp dụng từ T8/2026).
- * Vàng ta SL = đơn giá Vàng tích trữ cùng cấp; + % tiền công bán.
- * Bạc / Trân Bảo: giữ theo thực tế Excel NVBH (không có trong bảng cấp tờ trình).
+ * Đơn giá TVV / CHT theo Tờ trình điều chỉnh HH KBL (áp dụng từ T8/2026).
+ * Vàng ta = SL × đơn giá + TIEN CONG BAN × %.
+ * CHP = 80% đơn giá CHT.
+ * Bạc / Trân Bảo TVV: giữ Excel NVBH (ngoài bảng cấp tờ trình).
  */
 
 export type StoreLevel2027 = 1 | 2 | 3 | 4 | 5;
@@ -10,12 +11,15 @@ export const STORE_LEVELS_2027: StoreLevel2027[] = [1, 2, 3, 4, 5];
 
 export const DEFAULT_STORE_LEVEL_2027: StoreLevel2027 = 5;
 
+/** Cửa hàng phó hưởng 80% đơn giá CHT (tờ trình). */
+export const CHT_DEPUTY_FACTOR_2027 = 0.8;
+
 export interface CommissionRates2027 {
   /** Vàng tích trữ: đ / chỉ */
   vangTtPerChi: number;
-  /** Bạc tích trữ: đ / chỉ (Excel NVBH) */
+  /** Bạc tích trữ: đ / chỉ */
   bacTtPerChi: number;
-  /** TS vàng ta: đ / chỉ (= VTT theo tờ trình) */
+  /** TS vàng ta: đ / chỉ */
   vangTaPerChi: number;
   /** TS vàng ta: % tiền công bán */
   vangTaLaborPct: number;
@@ -25,20 +29,24 @@ export interface CommissionRates2027 {
   vangTayPct: number;
   /** Hỗn hợp: % DT */
   honHopPct: number;
-  /** Trân Bảo / KGBG: đ / chỉ (Excel NVBH, ngoài tờ trình) */
+  /** Trân Bảo / KGBG: đ / chỉ (Excel; CHT mặc định 0) */
   tranBaoPerChi: number;
 }
 
 export interface CommissionConfig2027 {
   storeLevel: StoreLevel2027;
+  /** Tên Cửa hàng trưởng / phó */
+  chtName: string;
+  /** true = Cửa hàng phó (80% đơn giá CHT) */
+  chtDeputy: boolean;
   rates: CommissionRates2027;
+  ratesCht: CommissionRates2027;
 }
 
+type PolicyCore = Omit<CommissionRates2027, "bacTtPerChi" | "tranBaoPerChi">;
+
 /** Bảng TVV theo cấp shop — tờ trình T8/2026. */
-export const POLICY_TVV_RATES_BY_LEVEL: Record<
-  StoreLevel2027,
-  Omit<CommissionRates2027, "bacTtPerChi" | "tranBaoPerChi">
-> = {
+export const POLICY_TVV_RATES_BY_LEVEL: Record<StoreLevel2027, PolicyCore> = {
   1: {
     vangTtPerChi: 3_000,
     vangTaPerChi: 3_000,
@@ -81,28 +89,93 @@ export const POLICY_TVV_RATES_BY_LEVEL: Record<
   },
 };
 
-/** Bạc & Trân Bảo — giữ từ Excel NVBH. */
-export const EXTRA_RATES_2027 = {
+/**
+ * Bảng CHT theo cấp — tờ trình T8/2026.
+ * VTT giữ mức hiện hành (500→750); vàng ta SL = cùng mức; + % tiền công mới.
+ */
+export const POLICY_CHT_RATES_BY_LEVEL: Record<StoreLevel2027, PolicyCore> = {
+  1: {
+    vangTtPerChi: 500,
+    vangTaPerChi: 500,
+    vangTaLaborPct: 0.5,
+    yBstPct: 0.18,
+    vangTayPct: 0.27,
+    honHopPct: 0.18,
+  },
+  2: {
+    vangTtPerChi: 550,
+    vangTaPerChi: 550,
+    vangTaLaborPct: 0.56,
+    yBstPct: 0.19,
+    vangTayPct: 0.285,
+    honHopPct: 0.19,
+  },
+  3: {
+    vangTtPerChi: 600,
+    vangTaPerChi: 600,
+    vangTaLaborPct: 0.59,
+    yBstPct: 0.2,
+    vangTayPct: 0.3,
+    honHopPct: 0.2,
+  },
+  4: {
+    vangTtPerChi: 650,
+    vangTaPerChi: 650,
+    vangTaLaborPct: 0.618,
+    yBstPct: 0.21,
+    vangTayPct: 0.315,
+    honHopPct: 0.21,
+  },
+  5: {
+    vangTtPerChi: 750,
+    vangTaPerChi: 750,
+    vangTaLaborPct: 0.65,
+    yBstPct: 0.22,
+    vangTayPct: 0.33,
+    honHopPct: 0.22,
+  },
+};
+
+/** Bạc & Trân Bảo TVV — Excel NVBH. */
+export const EXTRA_TVV_RATES_2027 = {
   bacTtPerChi: 2780 / 43,
   tranBaoPerChi: 50_000,
 } as const;
 
-export function ratesForStoreLevel2027(level: StoreLevel2027): CommissionRates2027 {
+export function ratesTvvForStoreLevel2027(level: StoreLevel2027): CommissionRates2027 {
   return {
     ...POLICY_TVV_RATES_BY_LEVEL[level],
-    bacTtPerChi: EXTRA_RATES_2027.bacTtPerChi,
-    tranBaoPerChi: EXTRA_RATES_2027.tranBaoPerChi,
+    bacTtPerChi: EXTRA_TVV_RATES_2027.bacTtPerChi,
+    tranBaoPerChi: EXTRA_TVV_RATES_2027.tranBaoPerChi,
   };
 }
 
-export const DEFAULT_COMMISSION_RATES_2027: CommissionRates2027 = ratesForStoreLevel2027(
-  DEFAULT_STORE_LEVEL_2027,
-);
+/** CHT: bạc tích luỹ giữ theo đơn giá VTT CHT; không thưởng Trân Bảo theo tờ trình. */
+export function ratesChtForStoreLevel2027(level: StoreLevel2027): CommissionRates2027 {
+  const core = POLICY_CHT_RATES_BY_LEVEL[level];
+  return {
+    ...core,
+    bacTtPerChi: core.vangTtPerChi,
+    tranBaoPerChi: 0,
+  };
+}
+
+/** @deprecated dùng ratesTvvForStoreLevel2027 */
+export function ratesForStoreLevel2027(level: StoreLevel2027): CommissionRates2027 {
+  return ratesTvvForStoreLevel2027(level);
+}
+
+export const DEFAULT_COMMISSION_RATES_2027: CommissionRates2027 =
+  ratesTvvForStoreLevel2027(DEFAULT_STORE_LEVEL_2027);
 
 export function createDefaultCommissionConfig2027(): CommissionConfig2027 {
+  const level = DEFAULT_STORE_LEVEL_2027;
   return {
-    storeLevel: DEFAULT_STORE_LEVEL_2027,
-    rates: ratesForStoreLevel2027(DEFAULT_STORE_LEVEL_2027),
+    storeLevel: level,
+    chtName: "",
+    chtDeputy: false,
+    rates: ratesTvvForStoreLevel2027(level),
+    ratesCht: ratesChtForStoreLevel2027(level),
   };
 }
 

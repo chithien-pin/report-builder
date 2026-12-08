@@ -1,9 +1,10 @@
 import {
+  CHT_DEPUTY_FACTOR_2027,
   createDefaultCommissionConfig2027,
   type CommissionConfig2027,
   type CommissionRates2027,
 } from "./commission-defaults";
-import type { EmployeeSummaryRow } from "./types";
+import type { EmployeeSummaryRow, GroupId } from "./types";
 
 export type CommissionLineKey2027 =
   | "vang-tt"
@@ -14,33 +15,40 @@ export type CommissionLineKey2027 =
   | "tran-bao"
   | "hon-hop";
 
+export type CommissionRole2027 = "tvv" | "cht";
+
 export interface CommissionLine2027 {
   key: CommissionLineKey2027;
   label: string;
-  /** Cơ sở tính (chỉ hoặc VNĐ) */
   base: number;
   baseUnit: "chi" | "vnd";
-  /** Override hiển thị cột Cơ sở (vd. vàng ta: chỉ + tiền công) */
   baseLabel?: string;
   amount: number;
-  /** Ghi chú ngắn: đơn giá / % */
   rateNote: string;
-  /** Chi tiết phụ (vd. TS vàng ta = chỉ + % tiền công) */
   detail?: string;
 }
 
 export interface CommissionPerson2027 {
+  role: CommissionRole2027;
   name: string;
   code: string;
   lines: CommissionLine2027[];
   total: number;
+  note?: string;
 }
 
 export interface CommissionForecast2027 {
   asOfDate: string;
   people: CommissionPerson2027[];
+  cht: CommissionPerson2027 | null;
   grandTotal: number;
 }
+
+type GroupMetricInput = {
+  slPayroll: number;
+  revenue: number;
+  laborFee: number;
+};
 
 const LINE_ORDER: CommissionLineKey2027[] = [
   "vang-tt",
@@ -75,14 +83,65 @@ function formatRatePct(n: number): string {
   return `${n}% DT`;
 }
 
-/** Hoa hồng TVV tạm tính theo tờ trình T8/2026 — thực đạt, chưa cổng 70% / vượt KPI. */
-export function buildTvvCommission2027(
-  row: EmployeeSummaryRow,
-  config: CommissionConfig2027,
-): CommissionPerson2027 {
-  const r = config.rates;
-  const g = row.groups;
+function scaleRates(rates: CommissionRates2027, factor: number): CommissionRates2027 {
+  if (factor === 1) return rates;
+  return {
+    vangTtPerChi: rates.vangTtPerChi * factor,
+    bacTtPerChi: rates.bacTtPerChi * factor,
+    vangTaPerChi: rates.vangTaPerChi * factor,
+    vangTaLaborPct: rates.vangTaLaborPct * factor,
+    yBstPct: rates.yBstPct * factor,
+    vangTayPct: rates.vangTayPct * factor,
+    honHopPct: rates.honHopPct * factor,
+    tranBaoPerChi: rates.tranBaoPerChi * factor,
+  };
+}
 
+function emptyGroupMetrics(): Record<GroupId, GroupMetricInput> {
+  return {
+    "vang-tt": { slPayroll: 0, revenue: 0, laborFee: 0 },
+    "bac-tt": { slPayroll: 0, revenue: 0, laborFee: 0 },
+    "vang-ta": { slPayroll: 0, revenue: 0, laborFee: 0 },
+    "y-bst": { slPayroll: 0, revenue: 0, laborFee: 0 },
+    "vang-tay": { slPayroll: 0, revenue: 0, laborFee: 0 },
+    "hon-hop": { slPayroll: 0, revenue: 0, laborFee: 0 },
+    "tran-bao": { slPayroll: 0, revenue: 0, laborFee: 0 },
+  };
+}
+
+function metricsFromEmployee(row: EmployeeSummaryRow): Record<GroupId, GroupMetricInput> {
+  const out = emptyGroupMetrics();
+  for (const id of Object.keys(out) as GroupId[]) {
+    const g = row.groups[id];
+    out[id] = {
+      slPayroll: g.slPayroll,
+      revenue: g.revenue,
+      laborFee: g.laborFee ?? 0,
+    };
+  }
+  return out;
+}
+
+function sumStoreMetrics(
+  employees: EmployeeSummaryRow[],
+): Record<GroupId, GroupMetricInput> {
+  const out = emptyGroupMetrics();
+  for (const row of employees) {
+    for (const id of Object.keys(out) as GroupId[]) {
+      const g = row.groups[id];
+      out[id].slPayroll += g.slPayroll;
+      out[id].revenue += g.revenue;
+      out[id].laborFee += g.laborFee ?? 0;
+    }
+  }
+  return out;
+}
+
+function buildLines(
+  g: Record<GroupId, GroupMetricInput>,
+  rates: CommissionRates2027,
+): CommissionLine2027[] {
+  const r = rates;
   const vangTtBase = g["vang-tt"].slPayroll;
   const bacTtBase = g["bac-tt"].slPayroll;
   const vangTaSl = g["vang-ta"].slPayroll;
@@ -116,7 +175,6 @@ export function buildTvvCommission2027(
     "vang-ta": {
       key: "vang-ta",
       label: LINE_LABELS["vang-ta"],
-      // Tờ trình: SL chỉ × đơn giá VTT + TIEN CONG BAN × % (không dùng doanh thu)
       base: vangTaLaborFee,
       baseUnit: "vnd",
       baseLabel: `${vangTaSl.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} chỉ + ${Math.round(vangTaLaborFee).toLocaleString("vi-VN")} đ TC`,
@@ -158,14 +216,50 @@ export function buildTvvCommission2027(
     },
   };
 
-  const lines = LINE_ORDER.map((key) => byKey[key]);
-  const total = lines.reduce((s, line) => s + line.amount, 0);
+  return LINE_ORDER.map((key) => byKey[key]);
+}
 
+/** Hoa hồng TVV — tờ trình T8/2026, thực đạt. */
+export function buildTvvCommission2027(
+  row: EmployeeSummaryRow,
+  config: CommissionConfig2027,
+): CommissionPerson2027 {
+  const lines = buildLines(metricsFromEmployee(row), config.rates);
+  const total = lines.reduce((s, line) => s + line.amount, 0);
   return {
+    role: "tvv",
     name: row.name,
     code: row.code,
     lines,
     total,
+  };
+}
+
+/** Hoa hồng CHT trên tổng cửa hàng (cộng tất cả TVV). */
+export function buildChtCommission2027(
+  employees: EmployeeSummaryRow[],
+  config: CommissionConfig2027,
+): CommissionPerson2027 | null {
+  const name = config.chtName.trim();
+  if (!name) return null;
+
+  const factor = config.chtDeputy ? CHT_DEPUTY_FACTOR_2027 : 1;
+  const rates = scaleRates(config.ratesCht, factor);
+  const lines = buildLines(sumStoreMetrics(employees), rates);
+  const total = lines.reduce((s, line) => s + line.amount, 0);
+  const noteParts = [
+    `Cấp CH ${config.storeLevel}`,
+    config.chtDeputy ? "CHP 80% đơn giá CHT" : "CHT",
+    "Tính trên tổng cửa hàng",
+  ];
+
+  return {
+    role: "cht",
+    name,
+    code: "",
+    lines,
+    total,
+    note: noteParts.join(" · "),
   };
 }
 
@@ -177,8 +271,9 @@ export function buildCommissionForecast2027(
   const people = employees
     .map((row) => buildTvvCommission2027(row, config))
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "vi"));
-  const grandTotal = people.reduce((s, p) => s + p.total, 0);
-  return { asOfDate, people, grandTotal };
+  const cht = buildChtCommission2027(employees, config);
+  const grandTotal = people.reduce((s, p) => s + p.total, 0) + (cht?.total ?? 0);
+  return { asOfDate, people, cht, grandTotal };
 }
 
 export function defaultCommissionConfig2027(): CommissionConfig2027 {

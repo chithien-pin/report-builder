@@ -133,6 +133,11 @@ export function ReportScreen2027() {
     );
   }, [snapshot, commissionConfig, reportDate]);
 
+  const employeeNames = useMemo(
+    () => snapshot?.employees.map((e) => e.name) ?? [],
+    [snapshot],
+  );
+
   const navItems = useMemo(
     () => [
       { id: "r27-summary", label: "Tổng quan" },
@@ -263,6 +268,7 @@ export function ReportScreen2027() {
         open={commissionOpen}
         onOpenChange={setCommissionOpen}
         value={commissionConfig}
+        employeeNames={employeeNames}
         onSave={setCommissionConfig}
       />
     </div>

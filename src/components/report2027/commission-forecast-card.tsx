@@ -1,7 +1,10 @@
 "use client";
 
-import type { CommissionForecast2027 } from "@/lib/report2027/commission";
-import { cn, formatNumber } from "@/lib/utils";
+import type {
+  CommissionForecast2027,
+  CommissionPerson2027,
+} from "@/lib/report2027/commission";
+import { cn, formatNumber, formatVnd } from "@/lib/utils";
 
 function formatDateVi(iso: string): string {
   if (!iso) return "—";
@@ -23,6 +26,67 @@ const COLS = [
   { key: "tran-bao", short: "TB" },
   { key: "hon-hop", short: "Hỗn hợp" },
 ] as const;
+
+function PersonTable({
+  rows,
+  emptyHint,
+}: {
+  rows: CommissionPerson2027[];
+  emptyHint: string;
+}) {
+  if (rows.length === 0) {
+    return <p className="px-3 py-3 text-xs text-muted-foreground">{emptyHint}</p>;
+  }
+
+  return (
+    <div className="overflow-auto rounded-xl border border-border/60">
+      <table className="w-full min-w-[640px] border-collapse text-xs">
+        <thead>
+          <tr className="bg-lavender-soft/50 text-left text-[11px] text-muted-foreground">
+            <th className="whitespace-nowrap px-2 py-1.5 font-medium">NV</th>
+            {COLS.map((c) => (
+              <th key={c.key} className="whitespace-nowrap px-2 py-1.5 text-right font-medium">
+                {c.short}
+              </th>
+            ))}
+            <th className="whitespace-nowrap px-2 py-1.5 text-right font-medium">Tổng</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, idx) => {
+            const byKey = Object.fromEntries(row.lines.map((l) => [l.key, l]));
+            return (
+              <tr
+                key={`${row.role}-${row.code || row.name}`}
+                className={cn(
+                  "border-t border-border/40",
+                  idx % 2 === 1 && "bg-lavender-soft/30",
+                )}
+              >
+                <td className="max-w-[10rem] px-2 py-1.5 font-medium" title={row.name}>
+                  <p className="truncate">{row.name}</p>
+                  {row.note ? (
+                    <p className="mt-0.5 text-[10px] font-normal text-muted-foreground">
+                      {row.note}
+                    </p>
+                  ) : null}
+                </td>
+                {COLS.map((c) => (
+                  <td key={c.key} className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">
+                    {formatHh(byKey[c.key]?.amount ?? 0)}
+                  </td>
+                ))}
+                <td className="whitespace-nowrap px-2 py-1.5 text-right font-bold tabular-nums text-primary">
+                  {formatHh(row.total)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export function CommissionForecastCard2027({
   data,
@@ -47,7 +111,7 @@ export function CommissionForecastCard2027({
           </p>
         </div>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Tờ trình T8/2026 · TVV · thực đạt (chưa sàn 70% / vượt KPI)
+          Tờ trình T8/2026 · TVV + CHT · thực đạt (chưa sàn 70% / vượt KPI)
           {onOpenConfig ? (
             <>
               {" · "}
@@ -56,65 +120,53 @@ export function CommissionForecastCard2027({
                 className="cursor-pointer font-medium text-primary underline"
                 onClick={onOpenConfig}
               >
-                Cấp shop / đơn giá
+                Cấp shop / CHT / đơn giá
               </button>
             </>
           ) : null}
         </p>
       </div>
 
-      <div className="px-2 pb-2 pt-1.5">
-        {data.people.length === 0 ? (
-          <p className="px-3 py-3 text-xs text-muted-foreground">Chưa có dữ liệu tư vấn viên.</p>
-        ) : (
-          <div className="overflow-auto rounded-xl border border-border/60">
-            <table className="w-full min-w-[640px] border-collapse text-xs">
-              <thead>
-                <tr className="bg-lavender-soft/50 text-left text-[11px] text-muted-foreground">
-                  <th className="whitespace-nowrap px-2 py-1.5 font-medium">NV</th>
-                  {COLS.map((c) => (
-                    <th
-                      key={c.key}
-                      className="whitespace-nowrap px-2 py-1.5 text-right font-medium"
+      <div className="space-y-3 px-2 pb-2 pt-1.5">
+        <div>
+          <p className="mb-1.5 px-1 text-xs font-semibold">Tư vấn viên</p>
+          <PersonTable rows={data.people} emptyHint="Chưa có dữ liệu tư vấn viên." />
+        </div>
+
+        <div>
+          <p className="mb-1.5 px-1 text-xs font-semibold">Cửa hàng trưởng</p>
+          {data.cht ? (
+            <PersonTable rows={[data.cht]} emptyHint="" />
+          ) : (
+            <div className="rounded-xl border border-dashed border-border/70 bg-muted/20 px-3 py-3">
+              <p className="text-xs text-muted-foreground">
+                Chưa nhập tên CHT — mở cấu hình để bổ sung.
+                {onOpenConfig ? (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      className="cursor-pointer font-medium text-primary underline"
+                      onClick={onOpenConfig}
                     >
-                      {c.short}
-                    </th>
-                  ))}
-                  <th className="whitespace-nowrap px-2 py-1.5 text-right font-medium">Tổng</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.people.map((row, idx) => {
-                  const byKey = Object.fromEntries(row.lines.map((l) => [l.key, l]));
-                  return (
-                    <tr
-                      key={row.code || row.name}
-                      className={cn(
-                        "border-t border-border/40",
-                        idx % 2 === 1 && "bg-lavender-soft/30",
-                      )}
-                    >
-                      <td className="max-w-[9rem] truncate px-2 py-1.5 font-medium" title={row.name}>
-                        {row.name}
-                      </td>
-                      {COLS.map((c) => (
-                        <td
-                          key={c.key}
-                          className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums"
-                        >
-                          {formatHh(byKey[c.key]?.amount ?? 0)}
-                        </td>
-                      ))}
-                      <td className="whitespace-nowrap px-2 py-1.5 text-right font-bold tabular-nums text-primary">
-                        {formatHh(row.total)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                      Nhập CHT
+                    </button>
+                  </>
+                ) : null}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Hoa hồng CHT tính trên tổng cửa hàng theo đơn giá tờ trình.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {data.cht ? (
+          <p className="px-1 text-[11px] text-muted-foreground">
+            CHT {formatVnd(Math.round(data.cht.total))} · TVV{" "}
+            {formatVnd(Math.round(data.grandTotal - data.cht.total))}
+          </p>
+        ) : null}
       </div>
     </div>
   );

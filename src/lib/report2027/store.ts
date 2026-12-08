@@ -122,24 +122,32 @@ export const useReport2027Store = create<Report2027State>()(
     }),
     {
       name: "reportbtmh-bao-cao-2027",
-      version: 6,
+      version: 7,
       migrate: (persisted, version) => {
         const state = persisted as {
           tranBaoConfig?: { productCodes?: string[]; productLines?: string[] };
           visitorGroups?: Record<string, VisitorGroupCounts2027>;
-          commissionConfig?: CommissionConfig2027;
+          commissionConfig?: CommissionConfig2027 & { ratesCht?: CommissionConfig2027["ratesCht"] };
         };
         if (!state.tranBaoConfig || !Array.isArray(state.tranBaoConfig.productCodes)) {
           state.tranBaoConfig = { ...DEFAULT_TRAN_BAO_CONFIG };
         }
         if (!state.visitorGroups) state.visitorGroups = {};
-        // v6: đơn giá TVV theo tờ trình T8/2026 + cấp shop
+        // v7: thêm hoa hồng CHT theo tờ trình T8/2026
         if (
-          version < 6 ||
+          version < 7 ||
           !state.commissionConfig?.rates?.vangTtPerChi ||
-          state.commissionConfig.storeLevel == null
+          state.commissionConfig.storeLevel == null ||
+          !state.commissionConfig.ratesCht
         ) {
-          state.commissionConfig = createDefaultCommissionConfig2027();
+          const next = createDefaultCommissionConfig2027();
+          if (state.commissionConfig?.storeLevel) next.storeLevel = state.commissionConfig.storeLevel;
+          if (state.commissionConfig?.rates) next.rates = state.commissionConfig.rates;
+          if (state.commissionConfig?.chtName) next.chtName = state.commissionConfig.chtName;
+          if (state.commissionConfig?.chtDeputy != null) {
+            next.chtDeputy = state.commissionConfig.chtDeputy;
+          }
+          state.commissionConfig = next;
         }
         return persisted as typeof initial;
       },
