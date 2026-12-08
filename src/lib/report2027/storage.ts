@@ -14,6 +14,7 @@ import type {
   SalesDatasetMeta2027,
   TranBaoConfig,
   VisitorCounts2027,
+  VisitorGroupCounts2027,
 } from "./types";
 
 const BLOB_TOKEN = process.env.BLOB_READ_WRITE_TOKEN ?? "";
@@ -166,13 +167,28 @@ export async function saveTranBaoConfig(config: TranBaoConfig): Promise<TranBaoC
   return normalized;
 }
 
+function normalizeGroups(
+  raw: VisitorGroupCounts2027 | null | undefined,
+): VisitorGroupCounts2027 | null {
+  if (!raw) return null;
+  const clean = (n: unknown) =>
+    Number.isFinite(Number(n)) ? Math.max(0, Math.floor(Number(n))) : 0;
+  return {
+    g1: clean(raw.g1),
+    g2: clean(raw.g2),
+    g3: clean(raw.g3),
+    g4: clean(raw.g4),
+  };
+}
+
 export async function loadVisitorCounts(): Promise<VisitorCounts2027> {
   const saved = await readJson<VisitorCounts2027>(VISITORS_KEY);
   if (!saved) {
-    return { byMonth: {}, updatedAt: new Date().toISOString() };
+    return { byMonth: {}, groupsByMonth: {}, updatedAt: new Date().toISOString() };
   }
   return {
     byMonth: saved.byMonth ?? {},
+    groupsByMonth: saved.groupsByMonth ?? {},
     updatedAt: saved.updatedAt ?? new Date().toISOString(),
   };
 }
@@ -197,6 +213,7 @@ export async function saveVisitorCountsForMonth(
 export async function upsertVisitorCount(
   date: string,
   count: number | null,
+  groups?: VisitorGroupCounts2027 | null,
 ): Promise<VisitorCounts2027> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error("Ngày không hợp lệ");
@@ -210,6 +227,21 @@ export async function upsertVisitorCount(
     monthMap[date] = Math.max(0, Math.floor(count));
   }
   current.byMonth[month] = monthMap;
+
+  if (groups !== undefined) {
+    const groupsMonth = { ...(current.groupsByMonth?.[month] ?? {}) };
+    const normalized = normalizeGroups(groups);
+    if (normalized == null) {
+      delete groupsMonth[date];
+    } else {
+      groupsMonth[date] = normalized;
+    }
+    current.groupsByMonth = {
+      ...(current.groupsByMonth ?? {}),
+      [month]: groupsMonth,
+    };
+  }
+
   current.updatedAt = new Date().toISOString();
   await writeJson(VISITORS_KEY, current);
   return current;
@@ -232,6 +264,11 @@ export async function listSalesDatasets2027(): Promise<SalesDatasetMeta2027[]> {
 export async function loadSalesDataset2027(id: string): Promise<SalesDataset2027> {
   const data = await readJson<SalesDataset2027>(datasetKey(id));
   if (!data) throw new Error(`Dataset '${id}' không tồn tại`);
+  // Dataset upload trước khi có laborFee → mặc định 0 (cần upload lại để có TIEN CONG BAN)
+  data.sales = (data.sales ?? []).map((row) => ({
+    ...row,
+    laborFee: row.laborFee ?? 0,
+  }));
   return data;
 }
 

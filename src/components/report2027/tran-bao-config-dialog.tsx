@@ -115,7 +115,7 @@ function TranBaoConfigForm({
               <Label>Đã chọn ({selectedItems.length})</Label>
               <button
                 type="button"
-                className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground"
                 onClick={() => setCodes([])}
               >
                 Bỏ chọn hết
@@ -133,7 +133,7 @@ function TranBaoConfigForm({
                   <span className="truncate">{item.name || item.code}</span>
                   <button
                     type="button"
-                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full hover:bg-primary/15"
+                    className="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-primary/15"
                     aria-label={`Bỏ ${item.name || item.code}`}
                     onClick={() => removeCode(item.code)}
                   >

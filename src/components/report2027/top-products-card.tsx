@@ -117,7 +117,7 @@ function FilterChip({
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+        "cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors",
         active
           ? "bg-lavender-soft font-semibold text-primary"
           : "text-muted-foreground hover:bg-muted hover:text-foreground",

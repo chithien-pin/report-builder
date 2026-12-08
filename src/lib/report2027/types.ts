@@ -56,12 +56,14 @@ export interface MetricTriple {
   revenue: number;
   slKh: number;
   slPayroll: number;
+  /** TIEN CONG BAN — dùng cho hoa hồng TS vàng ta */
+  laborFee: number;
 }
 
 export type GroupMetrics = Record<GroupId, MetricTriple>;
 
 export function emptyMetrics(): MetricTriple {
-  return { revenue: 0, slKh: 0, slPayroll: 0 };
+  return { revenue: 0, slKh: 0, slPayroll: 0, laborFee: 0 };
 }
 
 export function emptyGroupMetrics(): GroupMetrics {
@@ -90,6 +92,7 @@ export interface SalesRow2027 {
   quantity: number; // SO LUONG
   goldWeight: number; // TRONG LUONG VANG (fallback TONG TRONG LUONG)
   netRevenue: number; // DOANH THU THUAN
+  laborFee: number; // TIEN CONG BAN
 }
 
 export interface EmployeeGroupPlan {
@@ -152,10 +155,34 @@ export interface SalesDataset2027 {
   productCatalog: ProductCatalogItem2027[];
 }
 
+/** Số nhóm khách theo quy mô (1 / cặp / 3 / 4+). */
+export interface VisitorGroupCounts2027 {
+  g1: number;
+  g2: number;
+  g3: number;
+  g4: number;
+}
+
 export interface VisitorCounts2027 {
-  /** YYYY-MM → date → count */
+  /** YYYY-MM → date → tổng lượt khách (input cũ) */
   byMonth: Record<string, Record<string, number>>;
+  /** YYYY-MM → date → số nhóm theo quy mô */
+  groupsByMonth?: Record<string, Record<string, VisitorGroupCounts2027>>;
   updatedAt: string;
+}
+
+export function sumVisitorGroups(
+  groups: VisitorGroupCounts2027 | null | undefined,
+): number | null {
+  if (!groups) return null;
+  return groups.g1 + groups.g2 + groups.g3 + groups.g4;
+}
+
+export function estimateVisitorHeadcount(
+  groups: VisitorGroupCounts2027 | null | undefined,
+): number | null {
+  if (!groups) return null;
+  return groups.g1 * 1 + groups.g2 * 2 + groups.g3 * 3 + groups.g4 * 4;
 }
 
 export interface MetricProgress {
@@ -182,6 +209,7 @@ export interface EmployeeGroupActual {
   revenue: number;
   slKh: number;
   slPayroll: number;
+  laborFee: number;
   targetRevenue: number;
   targetSlKh: number;
   targetSlPayroll: number;
@@ -206,9 +234,13 @@ export interface EmployeeSummaryRow {
 export interface CrAuvUpt {
   invoices: number;
   visitors: number | null;
+  /** Tổng số nhóm đã nhập (g1+g2+g3+g4) */
+  groupVisitors: number | null;
   items: number;
   revenue: number;
   cr: number | null;
+  /** CR = HĐ / tổng số nhóm */
+  crGroup: number | null;
   auv: number | null;
   upt: number | null;
 }

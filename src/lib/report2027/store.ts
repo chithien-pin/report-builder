@@ -3,6 +3,10 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import {
+  createDefaultCommissionConfig2027,
+  type CommissionConfig2027,
+} from "./commission-defaults";
 import { DEFAULT_TRAN_BAO_CONFIG } from "./defaults";
 import type {
   ProductCatalogItem2027,
@@ -10,6 +14,7 @@ import type {
   SalesRow2027,
   TargetData2027,
   TranBaoConfig,
+  VisitorGroupCounts2027,
 } from "./types";
 
 interface Report2027State {
@@ -21,8 +26,10 @@ interface Report2027State {
   target: TargetData2027 | null;
   savedTarget: SavedTarget2027Meta | null;
   tranBaoConfig: TranBaoConfig;
+  commissionConfig: CommissionConfig2027;
   selectedDate: string | null;
   visitorCounts: Record<string, number>;
+  visitorGroups: Record<string, VisitorGroupCounts2027>;
   ready: boolean;
 
   setSales: (payload: {
@@ -35,9 +42,15 @@ interface Report2027State {
   setTarget: (target: TargetData2027, meta: SavedTarget2027Meta) => void;
   setSavedTargetMeta: (meta: SavedTarget2027Meta | null) => void;
   setTranBaoConfig: (config: TranBaoConfig) => void;
+  setCommissionConfig: (config: CommissionConfig2027) => void;
   setSelectedDate: (date: string) => void;
   setVisitorCounts: (counts: Record<string, number>) => void;
-  setVisitorCount: (date: string, count: number | null) => void;
+  setVisitorGroups: (groups: Record<string, VisitorGroupCounts2027>) => void;
+  setVisitorDay: (
+    date: string,
+    count: number | null,
+    groups: VisitorGroupCounts2027 | null,
+  ) => void;
   clearSales: () => void;
   reset: () => void;
 }
@@ -51,8 +64,10 @@ const initial = {
   target: null as TargetData2027 | null,
   savedTarget: null as SavedTarget2027Meta | null,
   tranBaoConfig: { ...DEFAULT_TRAN_BAO_CONFIG } as TranBaoConfig,
+  commissionConfig: createDefaultCommissionConfig2027(),
   selectedDate: null as string | null,
   visitorCounts: {} as Record<string, number>,
+  visitorGroups: {} as Record<string, VisitorGroupCounts2027>,
   ready: false,
 };
 
@@ -75,14 +90,21 @@ export const useReport2027Store = create<Report2027State>()(
       setTarget: (target, meta) => set({ target, savedTarget: meta }),
       setSavedTargetMeta: (meta) => set({ savedTarget: meta }),
       setTranBaoConfig: (config) => set({ tranBaoConfig: config }),
+      setCommissionConfig: (config) => set({ commissionConfig: config }),
       setSelectedDate: (date) => set({ selectedDate: date }),
       setVisitorCounts: (counts) => set({ visitorCounts: counts }),
-      setVisitorCount: (date, count) =>
+      setVisitorGroups: (groups) => set({ visitorGroups: groups }),
+      setVisitorDay: (date, count, groups) =>
         set((state) => {
-          const next = { ...state.visitorCounts };
-          if (count == null) delete next[date];
-          else next[date] = Math.max(0, Math.floor(count));
-          return { visitorCounts: next };
+          const nextCounts = { ...state.visitorCounts };
+          if (count == null) delete nextCounts[date];
+          else nextCounts[date] = Math.max(0, Math.floor(count));
+
+          const nextGroups = { ...state.visitorGroups };
+          if (groups == null) delete nextGroups[date];
+          else nextGroups[date] = groups;
+
+          return { visitorCounts: nextCounts, visitorGroups: nextGroups };
         }),
 
       clearSales: () =>
@@ -91,20 +113,33 @@ export const useReport2027Store = create<Report2027State>()(
           target: state.target,
           savedTarget: state.savedTarget,
           tranBaoConfig: state.tranBaoConfig,
+          commissionConfig: state.commissionConfig,
           visitorCounts: state.visitorCounts,
+          visitorGroups: state.visitorGroups,
         })),
 
       reset: () => set({ ...initial }),
     }),
     {
       name: "reportbtmh-bao-cao-2027",
-      version: 2,
-      migrate: (persisted) => {
+      version: 6,
+      migrate: (persisted, version) => {
         const state = persisted as {
           tranBaoConfig?: { productCodes?: string[]; productLines?: string[] };
+          visitorGroups?: Record<string, VisitorGroupCounts2027>;
+          commissionConfig?: CommissionConfig2027;
         };
         if (!state.tranBaoConfig || !Array.isArray(state.tranBaoConfig.productCodes)) {
           state.tranBaoConfig = { ...DEFAULT_TRAN_BAO_CONFIG };
+        }
+        if (!state.visitorGroups) state.visitorGroups = {};
+        // v6: đơn giá TVV theo tờ trình T8/2026 + cấp shop
+        if (
+          version < 6 ||
+          !state.commissionConfig?.rates?.vangTtPerChi ||
+          state.commissionConfig.storeLevel == null
+        ) {
+          state.commissionConfig = createDefaultCommissionConfig2027();
         }
         return persisted as typeof initial;
       },
@@ -116,7 +151,9 @@ export const useReport2027Store = create<Report2027State>()(
         savedTarget: state.savedTarget,
         selectedDate: state.selectedDate,
         tranBaoConfig: state.tranBaoConfig,
+        commissionConfig: state.commissionConfig,
         visitorCounts: state.visitorCounts,
+        visitorGroups: state.visitorGroups,
       }),
     },
   ),

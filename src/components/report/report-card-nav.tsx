@@ -56,7 +56,7 @@ export function ReportCardNav({ items }: { items: ReportCardNavItem[] }) {
             <button
               type="button"
               className={cn(
-                "flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors",
+                "flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors",
                 active === item.id
                   ? "bg-lavender-soft font-semibold text-primary"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",

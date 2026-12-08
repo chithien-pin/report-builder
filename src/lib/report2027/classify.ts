@@ -35,13 +35,14 @@ export function classifyRow(row: SalesRow2027, config: TranBaoConfig): GroupId |
 export function metricsForRow(
   row: SalesRow2027,
   groupId: GroupId,
-): { revenue: number; slKh: number; slPayroll: number } {
+): { revenue: number; slKh: number; slPayroll: number; laborFee: number } {
   const revenue = row.netRevenue;
+  const laborFee = row.laborFee ?? 0;
   const slKhUnit = GROUP_SL_KH_UNIT[groupId];
   const slPayrollUnit = GROUP_SL_PAYROLL_UNIT[groupId];
   const slKh = slKhUnit === "chi" ? row.goldWeight : row.quantity;
   const slPayroll = slPayrollUnit === "chi" ? row.goldWeight : row.quantity;
-  return { revenue, slKh, slPayroll };
+  return { revenue, slKh, slPayroll, laborFee };
 }
 
 /** Gợi ý mặc định cũ: QT24 ∩ Miếng vàng → danh sách MA HANG có trong data. */

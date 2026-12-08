@@ -82,6 +82,9 @@ export function parseSales2027(
     const goldWeight = goldWeightRaw || totalWeight;
 
     const netRevenue = toNumber(pick(row, "DOANH THU THUAN", "Doanh thu thuần", "Doanh thu thuan"));
+    const laborFee = toNumber(
+      pick(row, "TIEN CONG BAN", "Tiền công bán", "Tien cong ban", "TIỀN CÔNG BÁN"),
+    );
 
     if (!storeCode) {
       const sc = pick(row, "Ma CH", "Mã CH", "MA CH");
@@ -102,6 +105,7 @@ export function parseSales2027(
       quantity,
       goldWeight,
       netRevenue,
+      laborFee,
     });
   }
 

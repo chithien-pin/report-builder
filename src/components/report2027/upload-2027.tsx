@@ -343,7 +343,7 @@ export function Upload2027() {
                   <button
                     type="button"
                     disabled={loading || loadingId != null}
-                    className="flex w-full items-start gap-3 px-5 py-3 text-left transition-colors hover:bg-lavender-soft/40 disabled:opacity-60"
+                    className="flex w-full cursor-pointer items-start gap-3 px-5 py-3 text-left transition-colors hover:bg-lavender-soft/40 disabled:cursor-not-allowed disabled:opacity-60"
                     onClick={() => void openHistoryItem(item.id)}
                   >
                     <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lavender-soft text-primary">

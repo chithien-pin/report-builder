@@ -1,10 +1,18 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react";
 
-import type { GroupSummaryRow } from "@/lib/report2027/types";
-import { cn, formatNumber, formatPctVi } from "@/lib/utils";
+import { buildGroupDetail2027, type GroupDetail2027 } from "@/lib/report2027/detail";
+import type {
+  DailyRow2027,
+  EmployeeSummaryRow,
+  GroupSummaryRow,
+  TopProductRow,
+} from "@/lib/report2027/types";
+import { cn, formatNumber, formatPctVi, formatVnd } from "@/lib/utils";
 
+import { GroupDetailDialog2027 } from "./group-detail-dialog";
 import { ProgressBar, SectionHeader } from "./progress";
 
 function formatDateVi(iso: string): string {
@@ -54,15 +62,38 @@ function KpiTile({
 export function StoreSummaryTable({
   rows,
   reportDate,
+  employees,
+  daily,
+  products,
 }: {
   rows: GroupSummaryRow[];
   reportDate: string;
+  employees: EmployeeSummaryRow[];
+  daily: DailyRow2027[];
+  products: TopProductRow[];
 }) {
   const total = rows.find((r) => r.groupId === "total");
-  const plus = rows.find((r) => r.groupId === "total-plus-tb");
+  const tranBao = rows.find((r) => r.groupId === "tran-bao");
   const groups = rows.filter(
     (r) => r.groupId !== "total" && r.groupId !== "total-plus-tb",
   );
+  const [selected, setSelected] = useState<GroupSummaryRow | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const detail: GroupDetail2027 | null = useMemo(() => {
+    if (!selected) return null;
+    return buildGroupDetail2027({
+      row: selected,
+      employees,
+      daily,
+      products,
+    });
+  }, [selected, employees, daily, products]);
+
+  function openGroup(row: GroupSummaryRow) {
+    setSelected(row);
+    setDialogOpen(true);
+  }
 
   return (
     <div className="space-y-6">
@@ -127,32 +158,32 @@ export function StoreSummaryTable({
         </div>
       ) : null}
 
-      {plus ? (
+      {tranBao ? (
         <div className="soft-card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-4">
             <div>
-              <p className="text-sm font-medium text-foreground">Tổng + Trân Bảo</p>
+              <p className="text-sm font-medium text-foreground">Trân Bảo</p>
               <p className="text-xs text-muted-foreground">
-                6 nhóm cộng doanh thu / SL Trân Bảo
+                Chỉ nhóm Trân Bảo · lũy kế đến {formatDateVi(reportDate)}
               </p>
             </div>
             <span className="rounded-full bg-coral-soft px-3 py-1 text-xs font-medium text-coral">
-              + TB
+              TB
             </span>
           </div>
           <div className="grid gap-8 px-5 py-5 sm:grid-cols-2 sm:gap-10">
             <ProgressBar
-              label="Doanh thu + TB"
-              actual={plus.revenue.actualMtd}
-              target={plus.revenue.targetMonth}
-              pct={plus.revenue.pctMonth}
+              label="Doanh thu"
+              actual={tranBao.revenue.actualMtd}
+              target={tranBao.revenue.targetMonth}
+              pct={tranBao.revenue.pctMonth}
               tone="primary"
             />
             <ProgressBar
-              label="SL + TB"
-              actual={plus.slKh.actualMtd}
-              target={plus.slKh.targetMonth}
-              pct={plus.slKh.pctMonth}
+              label="Sản lượng KH"
+              actual={tranBao.slKh.actualMtd}
+              target={tranBao.slKh.targetMonth}
+              pct={tranBao.slKh.pctMonth}
               tone="coral"
             />
           </div>
@@ -163,106 +194,102 @@ export function StoreSummaryTable({
         <SectionHeader
           title="Theo nhóm hàng"
           badge={formatDateVi(reportDate)}
-          description="Chỉ tiêu ngày = (tháng − đã đạt trước ngày) / ngày còn lại"
+          description="Lũy kế tháng · bấm nhóm để xem chi tiết ngày / TVV / top SP"
         />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1180px] border-collapse text-sm">
-            <thead>
-              <tr className="bg-lavender-soft text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                <th className="whitespace-nowrap px-4 py-3 font-medium">Nhóm</th>
-                <th className="whitespace-nowrap px-3 py-3 font-medium">Tiêu chí</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-medium">TT ngày</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-medium">KH ngày</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-medium">% ngày</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-medium">TT tháng</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-medium">KH tháng</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-medium">% tháng</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-medium">Còn lại</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-medium">% DK</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-medium">Đóng góp</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map((row) => (
-                <GroupBlock key={String(row.groupId)} row={row} />
-              ))}
-            </tbody>
-          </table>
+        <div className="overflow-auto px-2 pb-2 pt-2">
+          <div className="overflow-auto rounded-xl border border-border/60">
+            <table className="w-full min-w-[760px] border-collapse text-sm">
+              <thead>
+                <tr className="bg-lavender-soft/50 text-left text-xs text-muted-foreground">
+                  <th className="px-3 py-2.5 font-medium">Nhóm</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Doanh thu thực / KH</th>
+                  <th className="px-3 py-2.5 text-right font-medium">% DT</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Tỉ trọng</th>
+                  <th className="px-3 py-2.5 text-right font-medium">SL KH thực / KH</th>
+                  <th className="px-3 py-2.5 text-right font-medium">% SL</th>
+                  <th className="w-8" />
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((row) => (
+                  <GroupRow
+                    key={String(row.groupId)}
+                    row={row}
+                    onOpen={() => openGroup(row)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
+
+      <GroupDetailDialog2027
+        detail={detail}
+        reportDate={reportDate}
+        open={dialogOpen}
+        onOpenChange={(next) => {
+          setDialogOpen(next);
+          if (!next) setSelected(null);
+        }}
+      />
     </div>
   );
 }
 
-function GroupBlock({ row }: { row: GroupSummaryRow }) {
-  const metrics = [
-    { label: "Doanh thu", m: row.revenue },
-    { label: "SL KH", m: row.slKh },
-    { label: "SL TL", m: row.slPayroll },
-  ] as const;
+function GroupRow({ row, onOpen }: { row: GroupSummaryRow; onOpen: () => void }) {
   const isTb = row.groupId === "tran-bao";
+  const dtGood = (row.revenue.pctMonth ?? 0) >= 1;
+  const dtWeak = row.revenue.pctMonth != null && row.revenue.pctMonth < 0.7;
+  const slGood = (row.slKh.pctMonth ?? 0) >= 1;
+  const slWeak = row.slKh.pctMonth != null && row.slKh.pctMonth < 0.7;
+  const weak = dtWeak || slWeak;
 
   return (
-    <>
-      {metrics.map((item, idx) => {
-        const good = (item.m.pctMonth ?? 0) >= 1;
-        const low = item.m.pctMonth != null && item.m.pctMonth < 0.8;
-        return (
-          <tr
-            key={`${row.groupId}-${item.label}`}
-            className={cn(
-              "border-b border-border/40",
-              idx === 0 && isTb && "bg-coral-soft/25",
-              idx > 0 && isTb && "bg-coral-soft/15",
-              idx % 2 === 1 && !isTb && "bg-lavender-soft/30",
-            )}
-          >
-            {idx === 0 ? (
-              <td className="px-4 py-2.5 align-top font-semibold" rowSpan={3}>
-                {row.label}
-              </td>
-            ) : null}
-            <td className="px-3 py-2.5 text-muted-foreground">{item.label}</td>
-            <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
-              {formatNumber(item.m.actualDay)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-muted-foreground">
-              {formatNumber(item.m.targetDay)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
-              {formatPctVi(item.m.pctDay)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums font-medium">
-              {formatNumber(item.m.actualMtd)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-muted-foreground">
-              {formatNumber(item.m.targetMonth)}
-            </td>
-            <td
-              className={cn(
-                "whitespace-nowrap px-3 py-2.5 text-right tabular-nums font-medium",
-                good ? "text-success" : low ? "text-coral" : "text-primary",
-              )}
-            >
-              {formatPctVi(item.m.pctMonth)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
-              {formatNumber(item.m.remaining)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
-              {formatPctVi(item.m.projectedPct)}
-            </td>
-            {idx === 0 ? (
-              <td
-                className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums font-medium"
-                rowSpan={3}
-              >
-                {row.share != null ? formatPctVi(row.share) : "—"}
-              </td>
-            ) : null}
-          </tr>
-        );
-      })}
-    </>
+    <tr
+      className={cn(
+        "cursor-pointer border-t border-border/40 transition-colors hover:bg-lavender-soft/50",
+        weak && "bg-coral-soft/30",
+        isTb && !weak && "bg-coral-soft/15",
+      )}
+      onClick={onOpen}
+    >
+      <td className="px-3 py-2.5 font-medium">
+        <span className="inline-flex items-center gap-1.5">
+          {row.label}
+          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+        </span>
+      </td>
+      <td className="px-3 py-2.5 text-right tabular-nums">
+        <span className="font-bold text-foreground">{formatVnd(row.revenue.actualMtd)}</span>
+        <span className="text-muted-foreground"> / {formatVnd(row.revenue.targetMonth)}</span>
+      </td>
+      <td
+        className={cn(
+          "px-3 py-2.5 text-right font-bold tabular-nums",
+          dtGood ? "text-success" : "text-primary",
+        )}
+      >
+        {formatPctVi(row.revenue.pctMonth)}
+      </td>
+      <td className="px-3 py-2.5 text-right font-medium tabular-nums text-foreground">
+        {row.share != null ? formatPctVi(row.share) : "—"}
+      </td>
+      <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">
+        <span className="font-bold text-foreground">{formatNumber(row.slKh.actualMtd)}</span>
+        <span className="text-muted-foreground"> / {formatNumber(row.slKh.targetMonth)}</span>
+      </td>
+      <td
+        className={cn(
+          "px-3 py-2.5 text-right font-bold tabular-nums",
+          slGood ? "text-success" : "text-coral",
+        )}
+      >
+        {formatPctVi(row.slKh.pctMonth)}
+      </td>
+      <td className="px-2 py-2.5 text-muted-foreground">
+        <ChevronRight className="h-4 w-4" aria-hidden />
+      </td>
+    </tr>
   );
 }

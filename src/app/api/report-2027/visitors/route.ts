@@ -5,6 +5,7 @@ import {
   saveVisitorCountsForMonth,
   upsertVisitorCount,
 } from "@/lib/report2027/storage";
+import type { VisitorGroupCounts2027 } from "@/lib/report2027/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         month,
         counts: all.byMonth[month] ?? {},
+        groups: all.groupsByMonth?.[month] ?? {},
         updatedAt: all.updatedAt,
       });
     }
@@ -32,6 +34,7 @@ export async function PUT(req: NextRequest) {
     const body = (await req.json()) as {
       date?: string;
       count?: number | null;
+      groups?: VisitorGroupCounts2027 | null;
       month?: string;
       counts?: Record<string, number>;
     };
@@ -41,6 +44,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({
         month: body.month,
         counts: saved.byMonth[body.month] ?? {},
+        groups: saved.groupsByMonth?.[body.month] ?? {},
         updatedAt: saved.updatedAt,
       });
     }
@@ -49,11 +53,16 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Thiếu date hoặc month+counts" }, { status: 400 });
     }
 
-    const saved = await upsertVisitorCount(body.date, body.count ?? null);
+    const saved = await upsertVisitorCount(
+      body.date,
+      body.count ?? null,
+      body.groups !== undefined ? body.groups : undefined,
+    );
     const month = body.date.slice(0, 7);
     return NextResponse.json({
       month,
       counts: saved.byMonth[month] ?? {},
+      groups: saved.groupsByMonth?.[month] ?? {},
       updatedAt: saved.updatedAt,
     });
   } catch (err) {

@@ -1,0 +1,121 @@
+"use client";
+
+import type { CommissionForecast2027 } from "@/lib/report2027/commission";
+import { cn, formatNumber } from "@/lib/utils";
+
+function formatDateVi(iso: string): string {
+  if (!iso) return "—";
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function formatHh(value: number): string {
+  if (!value) return "—";
+  return formatNumber(Math.round(value));
+}
+
+const COLS = [
+  { key: "vang-tt", short: "Tích trữ" },
+  { key: "bac-tt", short: "Bạc" },
+  { key: "vang-ta", short: "Vàng ta" },
+  { key: "y-bst", short: "Ý+BST" },
+  { key: "vang-tay", short: "Tây" },
+  { key: "tran-bao", short: "TB" },
+  { key: "hon-hop", short: "Hỗn hợp" },
+] as const;
+
+export function CommissionForecastCard2027({
+  data,
+  onOpenConfig,
+}: {
+  data: CommissionForecast2027;
+  onOpenConfig?: () => void;
+}) {
+  return (
+    <div className="soft-card mb-5 overflow-hidden">
+      <div className="border-b border-border/60 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="h-4 w-1 rounded-full bg-primary" />
+          <h2 className="text-sm font-bold">Hoa hồng tạm tính</h2>
+          {data.asOfDate ? (
+            <span className="rounded-full bg-lavender-soft px-2 py-0.5 text-[11px] font-medium text-primary">
+              Đến {formatDateVi(data.asOfDate)}
+            </span>
+          ) : null}
+          <p className="ml-auto text-xs font-bold tabular-nums text-primary">
+            Tổng {formatHh(data.grandTotal)} đ
+          </p>
+        </div>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Tờ trình T8/2026 · TVV · thực đạt (chưa sàn 70% / vượt KPI)
+          {onOpenConfig ? (
+            <>
+              {" · "}
+              <button
+                type="button"
+                className="cursor-pointer font-medium text-primary underline"
+                onClick={onOpenConfig}
+              >
+                Cấp shop / đơn giá
+              </button>
+            </>
+          ) : null}
+        </p>
+      </div>
+
+      <div className="px-2 pb-2 pt-1.5">
+        {data.people.length === 0 ? (
+          <p className="px-3 py-3 text-xs text-muted-foreground">Chưa có dữ liệu tư vấn viên.</p>
+        ) : (
+          <div className="overflow-auto rounded-xl border border-border/60">
+            <table className="w-full min-w-[640px] border-collapse text-xs">
+              <thead>
+                <tr className="bg-lavender-soft/50 text-left text-[11px] text-muted-foreground">
+                  <th className="whitespace-nowrap px-2 py-1.5 font-medium">NV</th>
+                  {COLS.map((c) => (
+                    <th
+                      key={c.key}
+                      className="whitespace-nowrap px-2 py-1.5 text-right font-medium"
+                    >
+                      {c.short}
+                    </th>
+                  ))}
+                  <th className="whitespace-nowrap px-2 py-1.5 text-right font-medium">Tổng</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.people.map((row, idx) => {
+                  const byKey = Object.fromEntries(row.lines.map((l) => [l.key, l]));
+                  return (
+                    <tr
+                      key={row.code || row.name}
+                      className={cn(
+                        "border-t border-border/40",
+                        idx % 2 === 1 && "bg-lavender-soft/30",
+                      )}
+                    >
+                      <td className="max-w-[9rem] truncate px-2 py-1.5 font-medium" title={row.name}>
+                        {row.name}
+                      </td>
+                      {COLS.map((c) => (
+                        <td
+                          key={c.key}
+                          className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums"
+                        >
+                          {formatHh(byKey[c.key]?.amount ?? 0)}
+                        </td>
+                      ))}
+                      <td className="whitespace-nowrap px-2 py-1.5 text-right font-bold tabular-nums text-primary">
+                        {formatHh(row.total)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

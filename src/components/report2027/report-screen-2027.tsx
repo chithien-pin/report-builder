@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Settings2, Upload } from "lucide-react";
+import { Percent, Settings2, Upload } from "lucide-react";
 
 import { ReportCardNav } from "@/components/report/report-card-nav";
 import { Button } from "@/components/ui/button";
@@ -10,13 +10,16 @@ import {
   fetchTranBaoConfig,
   fetchVisitors2027,
   saveTranBaoConfigApi,
-  saveVisitorCount2027,
+  saveVisitorDay2027,
 } from "@/lib/report2027/api";
 import { suggestDefaultTranBaoCodes } from "@/lib/report2027/classify";
+import { buildCommissionForecast2027 } from "@/lib/report2027/commission";
 import { buildReportSnapshot2027 } from "@/lib/report2027/engine";
 import { useReport2027Store } from "@/lib/report2027/store";
 import type { TranBaoConfig } from "@/lib/report2027/types";
 
+import { CommissionConfigDialog2027 } from "./commission-config-dialog";
+import { CommissionForecastCard2027 } from "./commission-forecast-card";
 import { CrCard } from "./cr-card";
 import { DailyTable } from "./daily-table";
 import { EmployeeTable } from "./employee-table";
@@ -33,13 +36,16 @@ export function ReportScreen2027() {
   const sales = useReport2027Store((s) => s.sales);
   const target = useReport2027Store((s) => s.target);
   const setTarget = useReport2027Store((s) => s.setTarget);
-  const selectedDate = useReport2027Store((s) => s.selectedDate);
   const setSelectedDate = useReport2027Store((s) => s.setSelectedDate);
   const tranBaoConfig = useReport2027Store((s) => s.tranBaoConfig);
   const setTranBaoConfig = useReport2027Store((s) => s.setTranBaoConfig);
+  const commissionConfig = useReport2027Store((s) => s.commissionConfig);
+  const setCommissionConfig = useReport2027Store((s) => s.setCommissionConfig);
   const visitorCounts = useReport2027Store((s) => s.visitorCounts);
+  const visitorGroups = useReport2027Store((s) => s.visitorGroups);
   const setVisitorCounts = useReport2027Store((s) => s.setVisitorCounts);
-  const setVisitorCount = useReport2027Store((s) => s.setVisitorCount);
+  const setVisitorGroups = useReport2027Store((s) => s.setVisitorGroups);
+  const setVisitorDay = useReport2027Store((s) => s.setVisitorDay);
   const clearSales = useReport2027Store((s) => s.clearSales);
   const storeCode = useReport2027Store((s) => s.storeCode);
   const productCatalog = useReport2027Store((s) => s.productCatalog);
@@ -47,10 +53,16 @@ export function ReportScreen2027() {
   const dates = useReport2027Store((s) => s.dates);
 
   const [configOpen, setConfigOpen] = useState(false);
+  const [commissionOpen, setCommissionOpen] = useState(false);
   const [bootstrapped, setBootstrapped] = useState(false);
 
-  const reportDate = selectedDate ?? dates[dates.length - 1] ?? null;
+  /** Trang tổng luôn lũy kế đến ngày cuối trong data. */
+  const reportDate = dates[dates.length - 1] ?? null;
   const planMonth = target?.planMonth ?? reportDate?.slice(0, 7) ?? null;
+
+  useEffect(() => {
+    if (reportDate) setSelectedDate(reportDate);
+  }, [reportDate, setSelectedDate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,9 +89,12 @@ export function ReportScreen2027() {
   useEffect(() => {
     if (!planMonth) return;
     void fetchVisitors2027(planMonth)
-      .then((counts) => setVisitorCounts(counts))
+      .then((payload) => {
+        setVisitorCounts(payload.counts);
+        setVisitorGroups(payload.groups);
+      })
       .catch(() => {});
-  }, [planMonth, setVisitorCounts]);
+  }, [planMonth, setVisitorCounts, setVisitorGroups]);
 
   const snapshot = useMemo(() => {
     if (!target || !reportDate || sales.length === 0) return null;
@@ -89,6 +104,7 @@ export function ReportScreen2027() {
       tranBaoConfig,
       reportDate,
       visitorsByDate: visitorCounts,
+      visitorGroupsByDate: visitorGroups,
       storeCode,
       productCatalog,
     });
@@ -98,6 +114,7 @@ export function ReportScreen2027() {
     tranBaoConfig,
     reportDate,
     visitorCounts,
+    visitorGroups,
     storeCode,
     productCatalog,
   ]);
@@ -107,11 +124,21 @@ export function ReportScreen2027() {
     [sales],
   );
 
+  const commissionForecast = useMemo(() => {
+    if (!snapshot || !reportDate) return null;
+    return buildCommissionForecast2027(
+      snapshot.employees,
+      commissionConfig,
+      reportDate,
+    );
+  }, [snapshot, commissionConfig, reportDate]);
+
   const navItems = useMemo(
     () => [
       { id: "r27-summary", label: "Tổng quan" },
       { id: "r27-ops", label: "Vận hành" },
       { id: "r27-employees", label: "Tư vấn viên" },
+      { id: "r27-commission", label: "Hoa hồng" },
       { id: "r27-products", label: "Top SP" },
       { id: "r27-days", label: "Tất cả ngày" },
     ],
@@ -144,7 +171,7 @@ export function ReportScreen2027() {
             <p className="text-xs font-medium text-primary">Báo cáo 2027</p>
             <h1 className="truncate text-xl font-bold md:text-2xl">
               {storeCode ? `${storeCode} · ` : ""}
-              {formatDateVi(reportDate)}
+              Lũy kế đến {formatDateVi(reportDate)}
             </h1>
             <p className="truncate text-xs text-muted-foreground">
               {salesFilename} · {sales.length} dòng · {dates.length} ngày
@@ -152,20 +179,10 @@ export function ReportScreen2027() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              Ngày
-              <select
-                className="h-9 rounded-full border border-border bg-card px-3 text-sm font-medium text-foreground"
-                value={reportDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-              >
-                {dates.map((d) => (
-                  <option key={d} value={d}>
-                    {formatDateVi(d)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Button type="button" variant="outline" size="sm" onClick={() => setCommissionOpen(true)}>
+              <Percent className="h-4 w-4" />
+              Hoa hồng
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => setConfigOpen(true)}>
               <Settings2 className="h-4 w-4" />
               Trân Bảo
@@ -182,26 +199,31 @@ export function ReportScreen2027() {
         <ReportCardNav items={navItems} />
 
         <div id="r27-summary" className="scroll-mt-4 pt-5">
-          <StoreSummaryTable rows={snapshot.summary} reportDate={reportDate} />
-        </div>
-
-        <div id="r27-ops" className="scroll-mt-4 pt-5">
-          <CrCard
+          <StoreSummaryTable
+            rows={snapshot.summary}
             reportDate={reportDate}
-            day={snapshot.crDay}
-            mtd={snapshot.crMtd}
-            visitorCount={visitorCounts[reportDate] ?? null}
-            onSaveVisitor={async (count) => {
-              setVisitorCount(reportDate, count);
-              const counts = await saveVisitorCount2027(reportDate, count);
-              setVisitorCounts(counts);
-            }}
+            employees={snapshot.employees}
+            daily={snapshot.daily}
+            products={snapshot.topProducts}
           />
         </div>
 
-        <div id="r27-employees" className="scroll-mt-4">
-          <EmployeeTable rows={snapshot.employees} />
+        <div id="r27-ops" className="scroll-mt-4 pt-5">
+          <CrCard reportDate={reportDate} day={snapshot.crDay} mtd={snapshot.crMtd} />
         </div>
+
+        <div id="r27-employees" className="scroll-mt-4">
+          <EmployeeTable rows={snapshot.employees} reportDate={reportDate} />
+        </div>
+
+        {commissionForecast ? (
+          <div id="r27-commission" className="scroll-mt-4">
+            <CommissionForecastCard2027
+              data={commissionForecast}
+              onOpenConfig={() => setCommissionOpen(true)}
+            />
+          </div>
+        ) : null}
 
         <div id="r27-products" className="scroll-mt-4">
           <TopProductsCard rows={snapshot.topProducts} />
@@ -210,8 +232,17 @@ export function ReportScreen2027() {
         <div id="r27-days" className="scroll-mt-4">
           <DailyTable
             rows={snapshot.daily}
-            selectedDate={reportDate}
-            onSelectDate={setSelectedDate}
+            reportDate={reportDate}
+            sales={sales}
+            tranBaoConfig={tranBaoConfig}
+            visitorCounts={visitorCounts}
+            visitorGroups={visitorGroups}
+            onSaveVisitorDay={async (date, count, groups) => {
+              setVisitorDay(date, count, groups);
+              const payload = await saveVisitorDay2027(date, count, groups);
+              setVisitorCounts(payload.counts);
+              setVisitorGroups(payload.groups);
+            }}
           />
         </div>
       </main>
@@ -226,6 +257,13 @@ export function ReportScreen2027() {
           const saved = await saveTranBaoConfigApi(config);
           setTranBaoConfig(saved);
         }}
+      />
+
+      <CommissionConfigDialog2027
+        open={commissionOpen}
+        onOpenChange={setCommissionOpen}
+        value={commissionConfig}
+        onSave={setCommissionConfig}
       />
     </div>
   );

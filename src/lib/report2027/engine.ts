@@ -20,6 +20,8 @@ import {
   type TargetData2027,
   type TopProductRow,
   type TranBaoConfig,
+  type VisitorGroupCounts2027,
+  sumVisitorGroups,
 } from "./types";
 
 interface ClassifiedRow {
@@ -28,6 +30,7 @@ interface ClassifiedRow {
   revenue: number;
   slKh: number;
   slPayroll: number;
+  laborFee: number;
 }
 
 function safePct(actual: number, target: number): number | null {
@@ -40,6 +43,7 @@ function addTriple(a: MetricTriple, b: MetricTriple): MetricTriple {
     revenue: a.revenue + b.revenue,
     slKh: a.slKh + b.slKh,
     slPayroll: a.slPayroll + b.slPayroll,
+    laborFee: a.laborFee + b.laborFee,
   };
 }
 
@@ -69,6 +73,7 @@ function accumulate(
       revenue: c.revenue,
       slKh: c.slKh,
       slPayroll: c.slPayroll,
+      laborFee: c.laborFee,
     });
   }
   return metrics;
@@ -235,6 +240,7 @@ function buildSummaryRows(
 function buildCr(
   items: ClassifiedRow[],
   visitors: number | null,
+  groupVisitors: number | null = null,
 ): CrAuvUpt {
   const orderIds = new Set<string>();
   let itemsCount = 0;
@@ -248,9 +254,11 @@ function buildCr(
   return {
     invoices,
     visitors,
+    groupVisitors,
     items: itemsCount,
     revenue,
     cr: visitors != null && visitors > 0 ? invoices / visitors : null,
+    crGroup: groupVisitors != null && groupVisitors > 0 ? invoices / groupVisitors : null,
     auv: invoices > 0 ? revenue / invoices : null,
     upt: invoices > 0 ? itemsCount / invoices : null,
   };
@@ -284,6 +292,7 @@ function buildEmployees(
       revenue: c.revenue,
       slKh: c.slKh,
       slPayroll: c.slPayroll,
+      laborFee: c.laborFee,
     });
   }
 
@@ -304,6 +313,7 @@ function buildEmployees(
         revenue: actual.revenue,
         slKh: actual.slKh,
         slPayroll: actual.slPayroll,
+        laborFee: actual.laborFee,
         targetRevenue: targetM.revenue,
         targetSlKh: targetM.slKh,
         targetSlPayroll: targetM.slPayroll,
@@ -400,10 +410,18 @@ export function buildReportSnapshot2027(opts: {
   tranBaoConfig: TranBaoConfig;
   reportDate: string;
   visitorsByDate: Record<string, number>;
+  visitorGroupsByDate?: Record<string, VisitorGroupCounts2027>;
   storeCode?: string | null;
   productCatalog?: { code: string; name: string }[];
 }): ReportSnapshot2027 {
-  const { sales, target, tranBaoConfig, reportDate, visitorsByDate } = opts;
+  const {
+    sales,
+    target,
+    tranBaoConfig,
+    reportDate,
+    visitorsByDate,
+    visitorGroupsByDate = {},
+  } = opts;
   const planMonth =
     target.planMonth ?? monthKeyFromDate(reportDate) ?? reportDate.slice(0, 7);
   const [year, month] = planMonth.split("-").map(Number);
@@ -443,17 +461,28 @@ export function buildReportSnapshot2027(opts: {
   const dailyDates = allDatesInMonth(planMonth).filter((d) => d <= endDate);
 
   const dayVisitors = visitorsByDate[reportDate] ?? null;
+  const dayGroupVisitors = sumVisitorGroups(visitorGroupsByDate[reportDate]);
+
   let mtdVisitors: number | null = null;
   let hasAnyVisitor = false;
   let visitorSum = 0;
+  let mtdGroupVisitors: number | null = null;
+  let hasAnyGroup = false;
+  let groupSum = 0;
   for (const d of dailyDates) {
     if (d > reportDate) continue;
     if (visitorsByDate[d] != null) {
       hasAnyVisitor = true;
       visitorSum += visitorsByDate[d];
     }
+    const dayGroups = sumVisitorGroups(visitorGroupsByDate[d]);
+    if (dayGroups != null) {
+      hasAnyGroup = true;
+      groupSum += dayGroups;
+    }
   }
   if (hasAnyVisitor) mtdVisitors = visitorSum;
+  if (hasAnyGroup) mtdGroupVisitors = groupSum;
 
   return {
     reportDate,
@@ -464,8 +493,8 @@ export function buildReportSnapshot2027(opts: {
     storeCode: opts.storeCode ?? null,
     summary,
     employees: buildEmployees(mtdItems, target, dayOfMonth, daysInMo),
-    crDay: buildCr(dayItems, dayVisitors),
-    crMtd: buildCr(mtdItems, mtdVisitors),
+    crDay: buildCr(dayItems, dayVisitors, dayGroupVisitors),
+    crMtd: buildCr(mtdItems, mtdVisitors, mtdGroupVisitors),
     topProducts: buildTopProducts(mtdItems),
     daily: buildDaily(classified, dailyDates, visitorsByDate),
     productCatalog: opts.productCatalog ?? [],

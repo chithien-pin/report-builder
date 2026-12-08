@@ -5,6 +5,7 @@ import type {
   SavedTarget2027Meta,
   TargetData2027,
   TranBaoConfig,
+  VisitorGroupCounts2027,
 } from "./types";
 
 export type SalesDatasetPayload = {
@@ -55,23 +56,41 @@ export async function saveTranBaoConfigApi(config: TranBaoConfig): Promise<TranB
   return data.config;
 }
 
-export async function fetchVisitors2027(month: string): Promise<Record<string, number>> {
+export type VisitorsMonthPayload = {
+  counts: Record<string, number>;
+  groups: Record<string, VisitorGroupCounts2027>;
+};
+
+export async function fetchVisitors2027(month: string): Promise<VisitorsMonthPayload> {
   const res = await fetch(`/api/report-2027/visitors?month=${encodeURIComponent(month)}`);
-  const data = await readJson<{ counts: Record<string, number> }>(res);
-  return data.counts ?? {};
+  const data = await readJson<{
+    counts?: Record<string, number>;
+    groups?: Record<string, VisitorGroupCounts2027>;
+  }>(res);
+  return {
+    counts: data.counts ?? {},
+    groups: data.groups ?? {},
+  };
 }
 
-export async function saveVisitorCount2027(
+export async function saveVisitorDay2027(
   date: string,
   count: number | null,
-): Promise<Record<string, number>> {
+  groups: VisitorGroupCounts2027 | null,
+): Promise<VisitorsMonthPayload> {
   const res = await fetch("/api/report-2027/visitors", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ date, count }),
+    body: JSON.stringify({ date, count, groups }),
   });
-  const data = await readJson<{ counts: Record<string, number> }>(res);
-  return data.counts ?? {};
+  const data = await readJson<{
+    counts?: Record<string, number>;
+    groups?: Record<string, VisitorGroupCounts2027>;
+  }>(res);
+  return {
+    counts: data.counts ?? {},
+    groups: data.groups ?? {},
+  };
 }
 
 export async function fetchSalesDatasets2027(): Promise<SalesDatasetMeta2027[]> {

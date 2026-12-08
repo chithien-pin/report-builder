@@ -107,6 +107,7 @@ function readGroupMetrics(
       slKh: cols.slKh[id] != null ? parseVnNumber(String(row[cols.slKh[id]!] ?? "0")) : 0,
       slPayroll:
         cols.slPayroll[id] != null ? parseVnNumber(String(row[cols.slPayroll[id]!] ?? "0")) : 0,
+      laborFee: 0,
     };
   }
   return metrics;
@@ -247,6 +248,7 @@ export function parseTarget2027(
         slKh: tbCols.slKhIdx >= 0 ? parseVnNumber(String(row[tbCols.slKhIdx] ?? "0")) : 0,
         slPayroll:
           tbCols.slPayrollIdx >= 0 ? parseVnNumber(String(row[tbCols.slPayrollIdx] ?? "0")) : 0,
+        laborFee: 0,
       };
       employeesByCode.set(code, emp);
     }
@@ -263,6 +265,7 @@ export function parseTarget2027(
           tbCols.slPayrollIdx >= 0
             ? parseVnNumber(String(tbSource[tbCols.slPayrollIdx] ?? "0"))
             : 0,
+        laborFee: 0,
       };
     }
   }
