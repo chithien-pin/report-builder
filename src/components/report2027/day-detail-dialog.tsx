@@ -85,7 +85,7 @@ export function DayDetailDialog({
               }
             />
             <Kpi
-              label="CR nhóm"
+              label="CR nhóm (Cũ)"
               value={crGroup != null ? formatPctVi(crGroup) : "—"}
               hint={
                 groupTotal != null

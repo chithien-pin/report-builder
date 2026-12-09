@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { FileSpreadsheet, History, Target, Upload } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -200,8 +201,11 @@ export function Upload2027() {
       const dataset = await uploadSalesDataset2027(sales);
       applyDataset(dataset);
       await refreshHistory();
+      toast.success(`Đã tải báo cáo ${dataset.meta.filename}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload thất bại");
+      const msg = err instanceof Error ? err.message : "Upload thất bại";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -219,8 +223,11 @@ export function Upload2027() {
         await ensureTarget();
         const dataset = await loadSalesDataset2027(id);
         applyDataset(dataset);
+        toast.success(`Đã mở ${dataset.meta.filename}`);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Không mở được file lịch sử");
+        const msg = err instanceof Error ? err.message : "Không mở được file lịch sử";
+        setError(msg);
+        toast.error(msg);
       } finally {
         setLoadingId(null);
       }
@@ -240,8 +247,11 @@ export function Upload2027() {
       setTarget(res.target, res.savedTarget);
       setReplaceTarget(false);
       setTargetFile(null);
+      toast.success(`Đã lưu chỉ tiêu ${res.savedTarget.filename}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lưu chỉ tiêu thất bại");
+      const msg = err instanceof Error ? err.message : "Lưu chỉ tiêu thất bại";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

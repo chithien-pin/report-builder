@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Roboto } from "next/font/google";
+import { Toaster } from "sonner";
+
 import "./globals.css";
 
 const roboto = Roboto({
@@ -22,6 +24,16 @@ export default function RootLayout({
     <html lang="vi">
       <body className={`${roboto.variable} h-dvh overflow-hidden font-sans antialiased`}>
         {children}
+        <Toaster
+          position="top-center"
+          richColors
+          closeButton
+          toastOptions={{
+            classNames: {
+              toast: "font-sans",
+            },
+          }}
+        />
       </body>
     </html>
   );

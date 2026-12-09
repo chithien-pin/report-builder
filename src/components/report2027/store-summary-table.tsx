@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 import { buildGroupDetail2027, type GroupDetail2027 } from "@/lib/report2027/detail";
 import type {
@@ -18,45 +18,6 @@ import { ProgressBar, SectionHeader } from "./progress";
 function formatDateVi(iso: string): string {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
-}
-
-function KpiTile({
-  label,
-  actual,
-  target,
-  pct,
-  tone,
-}: {
-  label: string;
-  actual: number;
-  target: number;
-  pct: number | null;
-  tone: "primary" | "coral";
-}) {
-  const good = pct != null && pct >= 1;
-  const Arrow = good ? ArrowUpRight : ArrowDownRight;
-  const toneCls =
-    tone === "primary" ? "bg-lavender-soft text-primary" : "bg-coral-soft text-coral";
-
-  return (
-    <div className="soft-card px-5 py-4">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <span className={cn("flex h-8 w-8 items-center justify-center rounded-full", toneCls)}>
-          <Arrow className="h-4 w-4" />
-        </span>
-      </div>
-      <p className="mt-2 text-2xl font-bold tabular-nums tracking-tight">{formatNumber(actual)}</p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        CT {formatNumber(target)}
-        {pct != null && (
-          <span className={cn("ml-2 font-medium", good ? "text-success" : "text-coral")}>
-            {Math.round(pct * 1000) / 10}%
-          </span>
-        )}
-      </p>
-    </div>
-  );
 }
 
 export function StoreSummaryTable({
@@ -96,26 +57,7 @@ export function StoreSummaryTable({
   }
 
   return (
-    <div className="space-y-6">
-      {total ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <KpiTile
-            label="Doanh thu ngày (6 nhóm)"
-            actual={total.revenue.actualDay}
-            target={total.revenue.targetDay}
-            pct={total.revenue.pctDay}
-            tone="primary"
-          />
-          <KpiTile
-            label="SL KH ngày (6 nhóm)"
-            actual={total.slKh.actualDay}
-            target={total.slKh.targetDay}
-            pct={total.slKh.pctDay}
-            tone="coral"
-          />
-        </div>
-      ) : null}
-
+    <div className="mb-5 space-y-6">
       {total ? (
         <div className="soft-card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-4">

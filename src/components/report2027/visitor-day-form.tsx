@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -28,12 +28,18 @@ export function VisitorDayForm({
   ) => Promise<void>;
 }) {
   const formId = useId();
-  const [total, setTotal] = useState(visitorCount != null ? String(visitorCount) : "");
   const [g1, setG1] = useState(visitorGroups ? String(visitorGroups.g1) : "");
   const [g2, setG2] = useState(visitorGroups ? String(visitorGroups.g2) : "");
   const [g3, setG3] = useState(visitorGroups ? String(visitorGroups.g3) : "");
   const [g4, setG4] = useState(visitorGroups ? String(visitorGroups.g4) : "");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setG1(visitorGroups ? String(visitorGroups.g1) : "");
+    setG2(visitorGroups ? String(visitorGroups.g2) : "");
+    setG3(visitorGroups ? String(visitorGroups.g3) : "");
+    setG4(visitorGroups ? String(visitorGroups.g4) : "");
+  }, [reportDate, visitorGroups, visitorCount]);
 
   const draftGroups: VisitorGroupCounts2027 = {
     g1: parseCount(g1),
@@ -49,13 +55,9 @@ export function VisitorDayForm({
     e.preventDefault();
     setSaving(true);
     try {
-      const rawTotal = total.trim();
-      const count = rawTotal === "" ? null : Number(rawTotal);
       const groups = hasAnyGroupInput ? draftGroups : null;
-      await onSaveVisitorDay(
-        count != null && Number.isFinite(count) ? Math.max(0, Math.floor(count)) : null,
-        groups,
-      );
+      const count = groups ? estimateVisitorHeadcount(groups) : null;
+      await onSaveVisitorDay(count, groups);
     } finally {
       setSaving(false);
     }
@@ -76,7 +78,7 @@ export function VisitorDayForm({
             Lượt khách ngày {reportDate.slice(8)}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Tổng khách dùng cho CR · tổng số nhóm dùng cho CR nhóm
+            Tổng khách = ước SL người từ nhóm (1×+2×+3×+4×) · tổng nhóm cho CR nhóm
           </p>
         </div>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-lavender-soft text-primary">
@@ -85,7 +87,21 @@ export function VisitorDayForm({
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Field id={`${formId}-total`} label="Tổng khách" hint="CR cũ" value={total} onChange={setTotal} />
+        <div className="min-w-0 space-y-1.5">
+          <Label htmlFor={`${formId}-total`} className="text-xs">
+            Tổng khách
+          </Label>
+          <Input
+            id={`${formId}-total`}
+            type="text"
+            readOnly
+            tabIndex={-1}
+            value={hasAnyGroupInput ? formatNumber(headcount) : ""}
+            placeholder="Tự tính từ nhóm"
+            className="h-10 rounded-xl bg-muted/60 text-muted-foreground"
+          />
+          <p className="text-[11px] text-muted-foreground">CR cũ · tự động</p>
+        </div>
         <Field id={`${formId}-g1`} label="Nhóm 1 khách" hint="Số nhóm" value={g1} onChange={setG1} />
         <Field id={`${formId}-g2`} label="Nhóm cặp" hint="2 khách" value={g2} onChange={setG2} />
         <Field id={`${formId}-g3`} label="Nhóm 3 khách" hint="Số nhóm" value={g3} onChange={setG3} />

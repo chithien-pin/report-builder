@@ -1,9 +1,9 @@
 "use client";
 
 import type { ComponentType, ReactNode } from "react";
-import { Boxes, Percent, Receipt, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Boxes, Percent, TrendingUp } from "lucide-react";
 
-import type { OverviewOpsKpi } from "@/lib/report/types";
+import type { MonthKpiSummary, OverviewOpsKpi } from "@/lib/report/types";
 import { cn, formatMillionTr, formatNumber, formatPctVi, formatVnd } from "@/lib/utils";
 
 function formatTyShort(value: number): string {
@@ -14,6 +14,58 @@ function formatTyShort(value: number): string {
     })} tỷ`;
   }
   return formatMillionTr(value);
+}
+
+/** Soft-card KPI giống báo cáo 2027: số lớn + CT + %. */
+function HeroKpiTile({
+  label,
+  value,
+  target,
+  pct,
+  footnote,
+  tone,
+}: {
+  label: string;
+  value: string;
+  target?: string | null;
+  pct?: number | null;
+  footnote?: ReactNode;
+  tone: "primary" | "coral";
+}) {
+  const good = pct == null ? true : pct >= 1;
+  const Arrow = good ? ArrowUpRight : ArrowDownRight;
+  const toneCls =
+    tone === "primary" ? "bg-lavender-soft text-primary" : "bg-coral-soft text-coral";
+
+  return (
+    <div className="soft-card px-5 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <span className={cn("flex h-8 w-8 items-center justify-center rounded-full", toneCls)}>
+          <Arrow className="h-4 w-4" aria-hidden />
+        </span>
+      </div>
+      <p className="mt-2 text-2xl font-bold tabular-nums tracking-tight">{value}</p>
+      {(target != null && target !== "") || pct != null ? (
+        <p className="mt-1 text-sm text-muted-foreground">
+          {target != null && target !== "" ? <>CT {target}</> : null}
+          {pct != null ? (
+            <span
+              className={cn(
+                "ml-2 font-medium",
+                good ? "text-success" : "text-coral",
+              )}
+            >
+              {Math.round(pct * 1000) / 10}%
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+      {footnote ? (
+        <p className="mt-0.5 text-xs text-muted-foreground">{footnote}</p>
+      ) : null}
+    </div>
+  );
 }
 
 function MetricTile({
@@ -59,18 +111,25 @@ function MetricTile({
 
 export function OverviewOpsKpiCard({
   kpi,
+  monthKpi,
   scopeLabel,
   visitorCount,
   missingVisitorDays,
   onOpenAllDays,
 }: {
   kpi: OverviewOpsKpi;
+  monthKpi?: MonthKpiSummary | null;
   scopeLabel?: string;
   visitorCount: number;
   missingVisitorDays: number;
   onOpenAllDays?: () => void;
 }) {
   const cr = visitorCount > 0 ? kpi.orderCount / visitorCount : null;
+  const dtTarget = monthKpi?.dtTarget ?? 0;
+  const dtPct =
+    monthKpi?.dtPct ?? (dtTarget > 0 ? kpi.revenue / dtTarget : null);
+  const slTarget = monthKpi?.slTarget ?? 0;
+  const slPct = monthKpi?.slPct ?? null;
 
   return (
     <div className="soft-card mb-5 overflow-hidden">
@@ -90,18 +149,32 @@ export function OverviewOpsKpiCard({
       </div>
 
       <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5">
-        <MetricTile
+        <HeroKpiTile
           label="Tổng doanh thu"
           value={formatVnd(kpi.revenue)}
-          hint={formatTyShort(kpi.revenue)}
-          icon={Wallet}
+          target={dtTarget > 0 ? formatNumber(dtTarget) : null}
+          pct={dtPct}
+          footnote={formatTyShort(kpi.revenue)}
           tone="primary"
         />
-        <MetricTile
+        <HeroKpiTile
           label="Tổng hóa đơn"
           value={formatNumber(kpi.orderCount)}
-          hint="Đơn hàng hợp lệ"
-          icon={Receipt}
+          target={null}
+          pct={null}
+          footnote={
+            <>
+              Đơn hàng hợp lệ · AOV {formatVnd(kpi.aov)} · {formatNumber(kpi.itemCount)}{" "}
+              món
+              {slTarget > 0 ? (
+                <>
+                  {" · "}
+                  SL {formatNumber(monthKpi?.slActual ?? 0)}/{formatNumber(slTarget)}
+                  {slPct != null ? ` (${Math.round(slPct * 1000) / 10}%)` : ""}
+                </>
+              ) : null}
+            </>
+          }
           tone="coral"
         />
         <MetricTile

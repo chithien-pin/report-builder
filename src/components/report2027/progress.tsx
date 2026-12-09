@@ -58,6 +58,27 @@ export function ProgressBar({
   );
 }
 
+export function MiniProgress({
+  pct,
+  tone,
+}: {
+  pct: number | null;
+  tone: "primary" | "coral";
+}) {
+  const ratio = pct != null ? Math.min(Math.max(pct, 0), 1) : 0;
+  const barCls = tone === "primary" ? "bg-primary" : "bg-coral";
+  const trackCls = tone === "primary" ? "bg-lavender-soft" : "bg-coral-soft";
+
+  return (
+    <div className={cn("h-1.5 w-full min-w-[4.5rem] overflow-hidden rounded-full", trackCls)}>
+      <div
+        className={cn("h-full rounded-full transition-all duration-500", barCls)}
+        style={{ width: `${ratio * 100}%` }}
+      />
+    </div>
+  );
+}
+
 export function SectionHeader({
   title,
   badge,

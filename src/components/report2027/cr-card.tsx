@@ -90,7 +90,7 @@ function MetricsBlock({
           tone="success"
         />
         <MetricTile
-          label="CR nhóm"
+          label="CR nhóm (Cũ)"
           value={data.crGroup != null ? formatPctVi(data.crGroup) : "—"}
           hint={
             data.groupVisitors != null

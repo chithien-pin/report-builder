@@ -415,6 +415,7 @@ export function ReportScreen() {
               <div id="report-card-ops-kpi" className="scroll-mt-4">
                 <OverviewOpsKpiCard
                   kpi={opsKpi}
+                  monthKpi={monthKpi}
                   scopeLabel={overviewScopeLabel}
                   visitorCount={visitorSummary.total}
                   missingVisitorDays={visitorSummary.missing}

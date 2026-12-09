@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Percent, Settings2, Upload } from "lucide-react";
+import { toast } from "sonner";
 
 import { ReportCardNav } from "@/components/report/report-card-nav";
 import { Button } from "@/components/ui/button";
@@ -141,7 +142,6 @@ export function ReportScreen2027() {
   const navItems = useMemo(
     () => [
       { id: "r27-summary", label: "Tổng quan" },
-      { id: "r27-ops", label: "Vận hành" },
       { id: "r27-employees", label: "Tư vấn viên" },
       { id: "r27-commission", label: "Hoa hồng" },
       { id: "r27-products", label: "Top SP" },
@@ -160,7 +160,12 @@ export function ReportScreen2027() {
     return (
       <div className="flex h-dvh flex-col items-center justify-center gap-4 px-6">
         <p className="text-muted-foreground">Thiếu dữ liệu báo cáo. Hãy upload lại.</p>
-        <Button onClick={clearSales}>
+        <Button
+          onClick={() => {
+            clearSales();
+            toast.message("Quay lại màn hình upload");
+          }}
+        >
           <Upload className="h-4 w-4" />
           Upload lại
         </Button>
@@ -192,7 +197,15 @@ export function ReportScreen2027() {
               <Settings2 className="h-4 w-4" />
               Trân Bảo
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={clearSales}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                clearSales();
+                toast.message("Đã thoát báo cáo — chọn lại file doanh số");
+              }}
+            >
               <Upload className="h-4 w-4" />
               Upload doanh số
             </Button>
@@ -203,7 +216,8 @@ export function ReportScreen2027() {
       <main className="mx-auto w-full max-w-7xl flex-1 overflow-auto px-4 pb-6 md:px-6 lg:pr-52">
         <ReportCardNav items={navItems} />
 
-        <div id="r27-summary" className="scroll-mt-4 pt-5">
+        <div id="r27-summary" className="scroll-mt-4 space-y-5">
+          <CrCard reportDate={reportDate} day={snapshot.crDay} mtd={snapshot.crMtd} />
           <StoreSummaryTable
             rows={snapshot.summary}
             reportDate={reportDate}
@@ -211,10 +225,6 @@ export function ReportScreen2027() {
             daily={snapshot.daily}
             products={snapshot.topProducts}
           />
-        </div>
-
-        <div id="r27-ops" className="scroll-mt-4 pt-5">
-          <CrCard reportDate={reportDate} day={snapshot.crDay} mtd={snapshot.crMtd} />
         </div>
 
         <div id="r27-employees" className="scroll-mt-4">
@@ -243,10 +253,16 @@ export function ReportScreen2027() {
             visitorCounts={visitorCounts}
             visitorGroups={visitorGroups}
             onSaveVisitorDay={async (date, count, groups) => {
-              setVisitorDay(date, count, groups);
-              const payload = await saveVisitorDay2027(date, count, groups);
-              setVisitorCounts(payload.counts);
-              setVisitorGroups(payload.groups);
+              try {
+                setVisitorDay(date, count, groups);
+                const payload = await saveVisitorDay2027(date, count, groups);
+                setVisitorCounts(payload.counts);
+                setVisitorGroups(payload.groups);
+                toast.success(`Đã lưu lượt khách ngày ${date.slice(8)}/${date.slice(5, 7)}`);
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Lưu lượt khách thất bại");
+                throw err;
+              }
             }}
           />
         </div>
@@ -259,8 +275,14 @@ export function ReportScreen2027() {
         catalog={productCatalog}
         suggestedCodes={suggestedTranBaoCodes}
         onSave={async (config: TranBaoConfig) => {
-          const saved = await saveTranBaoConfigApi(config);
-          setTranBaoConfig(saved);
+          try {
+            const saved = await saveTranBaoConfigApi(config);
+            setTranBaoConfig(saved);
+            toast.success(`Đã lưu cấu hình Trân Bảo (${saved.productCodes.length} mã)`);
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Lưu Trân Bảo thất bại");
+            throw err;
+          }
         }}
       />
 
@@ -269,7 +291,14 @@ export function ReportScreen2027() {
         onOpenChange={setCommissionOpen}
         value={commissionConfig}
         employeeNames={employeeNames}
-        onSave={setCommissionConfig}
+        onSave={(config) => {
+          setCommissionConfig(config);
+          toast.success(
+            config.chtName.trim()
+              ? `Đã lưu hoa hồng · cấp ${config.storeLevel} · CHT ${config.chtName.trim()}`
+              : `Đã lưu hoa hồng · cấp cửa hàng ${config.storeLevel}`,
+          );
+        }}
       />
     </div>
   );
