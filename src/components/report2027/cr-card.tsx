@@ -121,11 +121,9 @@ function MetricsBlock({
 
 export function CrCard({
   reportDate,
-  day,
   mtd,
 }: {
   reportDate: string;
-  day: CrAuvUpt;
   mtd: CrAuvUpt;
 }) {
   return (
@@ -136,8 +134,7 @@ export function CrCard({
         description="CR / CR nhóm lấy từ lượt khách nhập trong popup chi tiết từng ngày"
       />
 
-      <div className="space-y-5 p-4">
-        <MetricsBlock title={`Trong ngày ${reportDate.slice(8)}`} data={day} />
+      <div className="p-4">
         <MetricsBlock title="Lũy kế tháng" data={mtd} />
       </div>
     </div>

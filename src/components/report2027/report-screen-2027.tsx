@@ -216,8 +216,8 @@ export function ReportScreen2027() {
       <main className="mx-auto w-full max-w-7xl flex-1 overflow-auto px-4 pb-6 md:px-6 lg:pr-52">
         <ReportCardNav items={navItems} />
 
-        <div id="r27-summary" className="scroll-mt-4 space-y-5">
-          <CrCard reportDate={reportDate} day={snapshot.crDay} mtd={snapshot.crMtd} />
+        <div id="r27-summary" className="scroll-mt-4 space-y-5 mt-5">
+          <CrCard reportDate={reportDate} mtd={snapshot.crMtd} />
           <StoreSummaryTable
             rows={snapshot.summary}
             reportDate={reportDate}
