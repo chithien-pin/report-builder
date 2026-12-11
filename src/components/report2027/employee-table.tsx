@@ -26,7 +26,7 @@ const GROUP_SHORT: Record<GroupId, string> = {
   "y-bst": "Ý+BST",
   "vang-tay": "Tây",
   "hon-hop": "Hỗn hợp",
-  "tran-bao": "TB",
+  "tran-bao": "Trân Bảo",
 };
 
 function isSlGroup(id: GroupId): boolean {

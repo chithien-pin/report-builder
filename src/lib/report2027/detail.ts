@@ -37,6 +37,14 @@ export type DayDetail2027 = {
   employees: DayEmployeeSlice[];
 };
 
+export type GroupEmployeeProductSlice = {
+  productCode: string;
+  productName: string;
+  quantity: number;
+  goldWeight: number;
+  revenue: number;
+};
+
 export type GroupEmployeeSlice = {
   code: string;
   name: string;
@@ -45,6 +53,7 @@ export type GroupEmployeeSlice = {
   slPayroll: number;
   targetRevenue: number;
   pctRevenue: number | null;
+  products: GroupEmployeeProductSlice[];
 };
 
 export type GroupDaySlice = {
@@ -150,13 +159,53 @@ export function buildGroupDetail2027(opts: {
   employees: EmployeeSummaryRow[];
   daily: DailyRow2027[];
   products: TopProductRow[];
+  sales?: SalesRow2027[];
+  tranBaoConfig?: TranBaoConfig;
+  reportDate?: string;
 }): GroupDetail2027 | null {
   const groupId = opts.row.groupId;
   if (groupId === "total" || groupId === "total-plus-tb") return null;
 
+  const productsByEmp = new Map<string, Map<string, GroupEmployeeProductSlice>>();
+  const sales = opts.sales ?? [];
+  const config = opts.tranBaoConfig ?? { productCodes: [] };
+  const asOf = opts.reportDate;
+
+  for (const row of sales) {
+    if (asOf && row.date > asOf) continue;
+    const gid = classifyRow(row, config);
+    if (gid !== groupId) continue;
+    const empKey = row.employeeCode.trim() || `name:${row.employeeName.trim()}`;
+    let byProduct = productsByEmp.get(empKey);
+    if (!byProduct) {
+      byProduct = new Map();
+      productsByEmp.set(empKey, byProduct);
+    }
+    const productKey = row.productCode.trim() || row.productName.trim() || "—";
+    const prev = byProduct.get(productKey);
+    if (prev) {
+      prev.quantity += row.quantity;
+      prev.goldWeight += row.goldWeight;
+      prev.revenue += row.netRevenue;
+    } else {
+      byProduct.set(productKey, {
+        productCode: row.productCode.trim(),
+        productName: row.productName.trim() || row.productCode.trim() || "—",
+        quantity: row.quantity,
+        goldWeight: row.goldWeight,
+        revenue: row.netRevenue,
+      });
+    }
+  }
+
   const employees: GroupEmployeeSlice[] = opts.employees
     .map((emp) => {
       const g = emp.groups[groupId];
+      const empKey = emp.code.trim() || `name:${emp.name.trim()}`;
+      const productMap = productsByEmp.get(empKey);
+      const empProducts = productMap
+        ? [...productMap.values()].sort((a, b) => b.revenue - a.revenue || b.quantity - a.quantity)
+        : [];
       return {
         code: emp.code,
         name: emp.name,
@@ -165,9 +214,10 @@ export function buildGroupDetail2027(opts: {
         slPayroll: g.slPayroll,
         targetRevenue: g.targetRevenue,
         pctRevenue: g.pctRevenue,
+        products: empProducts,
       };
     })
-    .filter((e) => e.revenue > 0 || e.slKh > 0 || e.targetRevenue > 0)
+    .filter((e) => e.revenue > 0 || e.slKh > 0 || e.targetRevenue > 0 || e.products.length > 0)
     .sort((a, b) => b.revenue - a.revenue);
 
   const daily: GroupDaySlice[] = opts.daily.map((d) => ({

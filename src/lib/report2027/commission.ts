@@ -4,7 +4,15 @@ import {
   type CommissionConfig2027,
   type CommissionRates2027,
 } from "./commission-defaults";
-import type { EmployeeSummaryRow, GroupId } from "./types";
+import {
+  computeTranBaoCommission2027,
+  formatTranBaoRateNote2027,
+  type TranBaoCommissionResult2027,
+  type TranBaoEmployeeCommission2027,
+  type TranBaoMonthMode2027,
+} from "./commission-tran-bao";
+import { matchesTranBao } from "./classify";
+import type { EmployeeSummaryRow, GroupId, SalesRow2027, TranBaoConfig } from "./types";
 
 export type CommissionLineKey2027 =
   | "vang-tt"
@@ -21,7 +29,7 @@ export interface CommissionLine2027 {
   key: CommissionLineKey2027;
   label: string;
   base: number;
-  baseUnit: "chi" | "vnd";
+  baseUnit: "chi" | "vnd" | "mien";
   baseLabel?: string;
   amount: number;
   rateNote: string;
@@ -42,6 +50,7 @@ export interface CommissionForecast2027 {
   people: CommissionPerson2027[];
   cht: CommissionPerson2027 | null;
   grandTotal: number;
+  tranBaoMode: TranBaoMonthMode2027;
 }
 
 type GroupMetricInput = {
@@ -56,8 +65,8 @@ const LINE_ORDER: CommissionLineKey2027[] = [
   "vang-ta",
   "y-bst",
   "vang-tay",
-  "tran-bao",
   "hon-hop",
+  "tran-bao",
 ];
 
 const LINE_LABELS: Record<CommissionLineKey2027, string> = {
@@ -66,7 +75,7 @@ const LINE_LABELS: Record<CommissionLineKey2027, string> = {
   "vang-ta": "TS vàng ta",
   "y-bst": "TS Ý + BST",
   "vang-tay": "TS vàng Tây khác",
-  "tran-bao": "Trân Bảo / KGBG",
+  "tran-bao": "Trân Bảo",
   "hon-hop": "Hỗn hợp",
 };
 
@@ -137,7 +146,7 @@ function sumStoreMetrics(
   return out;
 }
 
-function buildLines(
+function buildLinesWithoutTranBao(
   g: Record<GroupId, GroupMetricInput>,
   rates: CommissionRates2027,
 ): CommissionLine2027[] {
@@ -152,10 +161,9 @@ function buildLines(
 
   const yBstBase = g["y-bst"].revenue;
   const vangTayBase = g["vang-tay"].revenue;
-  const tranBaoBase = g["tran-bao"].slPayroll;
   const honHopBase = g["hon-hop"].revenue;
 
-  const byKey: Record<CommissionLineKey2027, CommissionLine2027> = {
+  const byKey: Record<Exclude<CommissionLineKey2027, "tran-bao">, CommissionLine2027> = {
     "vang-tt": {
       key: "vang-tt",
       label: LINE_LABELS["vang-tt"],
@@ -198,14 +206,6 @@ function buildLines(
       amount: vangTayBase * pctToFactor(r.vangTayPct),
       rateNote: formatRatePct(r.vangTayPct),
     },
-    "tran-bao": {
-      key: "tran-bao",
-      label: LINE_LABELS["tran-bao"],
-      base: tranBaoBase,
-      baseUnit: "chi",
-      amount: tranBaoBase * r.tranBaoPerChi,
-      rateNote: formatRateChi(r.tranBaoPerChi),
-    },
     "hon-hop": {
       key: "hon-hop",
       label: LINE_LABELS["hon-hop"],
@@ -216,21 +216,96 @@ function buildLines(
     },
   };
 
-  return LINE_ORDER.map((key) => byKey[key]);
+  return LINE_ORDER.filter((k) => k !== "tran-bao").map((key) => byKey[key as Exclude<CommissionLineKey2027, "tran-bao">]);
 }
 
-/** Hoa hồng TVV — tờ trình T8/2026, thực đạt. */
+function insertTranBaoLine(
+  lines: CommissionLine2027[],
+  line: CommissionLine2027,
+): CommissionLine2027[] {
+  const idx = LINE_ORDER.indexOf("tran-bao");
+  const next = [...lines];
+  next.splice(Math.max(0, idx), 0, line);
+  return next;
+}
+
+function findTranBaoRows(
+  sales: SalesRow2027[],
+  config: TranBaoConfig,
+): SalesRow2027[] {
+  return sales.filter((row) => matchesTranBao(row, config));
+}
+
+function resolveEmployeeTb(
+  row: EmployeeSummaryRow,
+  tb: TranBaoCommissionResult2027,
+) {
+  const byCode = tb.tvvByEmployee.get(row.code.trim());
+  if (byCode) return byCode;
+  const name = row.name.trim().normalize("NFC");
+  for (const v of tb.tvvByEmployee.values()) {
+    if (v.name.trim().normalize("NFC") === name) return v;
+  }
+  return null;
+}
+
+function buildTranBaoTvvLine(
+  emp: TranBaoEmployeeCommission2027,
+  mode: TranBaoMonthMode2027,
+): CommissionLine2027 {
+  return {
+    key: "tran-bao",
+    label: LINE_LABELS["tran-bao"],
+    base: emp.pieces,
+    baseUnit: "mien",
+    baseLabel: `${emp.pieces.toLocaleString("vi-VN")} miếng · ${emp.chi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} chỉ`,
+    amount: emp.amount,
+    rateNote: formatTranBaoRateNote2027(mode),
+    detail: "Đơn giá theo bản vị × tỷ lệ TVV theo bậc sản lượng (Excel HH Trân Bảo)",
+  };
+}
+
+function buildTranBaoChtLine(
+  tb: TranBaoCommissionResult2027,
+  factor: number,
+): CommissionLine2027 {
+  const amount = tb.chtTotal * factor;
+  return {
+    key: "tran-bao",
+    label: LINE_LABELS["tran-bao"],
+    base: tb.pieces,
+    baseUnit: "mien",
+    baseLabel: `${tb.pieces.toLocaleString("vi-VN")} miếng (toàn CH)`,
+    amount,
+    rateNote: formatTranBaoRateNote2027(tb.mode),
+    detail: "Tỷ lệ CHT trên từng miếng theo bậc SL TVV bán (Excel)",
+  };
+}
+
+/** Hoa hồng TVV — tờ trình T8/2026 + Trân Bảo Excel. */
 export function buildTvvCommission2027(
   row: EmployeeSummaryRow,
   config: CommissionConfig2027,
+  tb: TranBaoCommissionResult2027 | null = null,
 ): CommissionPerson2027 {
-  const lines = buildLines(metricsFromEmployee(row), config.rates);
-  const total = lines.reduce((s, line) => s + line.amount, 0);
+  const lines = buildLinesWithoutTranBao(metricsFromEmployee(row), config.rates);
+  const empTb = tb ? resolveEmployeeTb(row, tb) : null;
+  const withTb = empTb
+    ? insertTranBaoLine(lines, buildTranBaoTvvLine(empTb, tb!.mode))
+    : insertTranBaoLine(lines, {
+        key: "tran-bao",
+        label: LINE_LABELS["tran-bao"],
+        base: 0,
+        baseUnit: "mien",
+        amount: 0,
+        rateNote: formatTranBaoRateNote2027(tb?.mode ?? "tiered"),
+      });
+  const total = withTb.reduce((s, line) => s + line.amount, 0);
   return {
     role: "tvv",
     name: row.name,
     code: row.code,
-    lines,
+    lines: withTb,
     total,
   };
 }
@@ -239,14 +314,28 @@ export function buildTvvCommission2027(
 export function buildChtCommission2027(
   employees: EmployeeSummaryRow[],
   config: CommissionConfig2027,
+  tb: TranBaoCommissionResult2027 | null = null,
 ): CommissionPerson2027 | null {
   const name = config.chtName.trim();
   if (!name) return null;
 
   const factor = config.chtDeputy ? CHT_DEPUTY_FACTOR_2027 : 1;
   const rates = scaleRates(config.ratesCht, factor);
-  const lines = buildLines(sumStoreMetrics(employees), rates);
-  const total = lines.reduce((s, line) => s + line.amount, 0);
+  const lines = buildLinesWithoutTranBao(sumStoreMetrics(employees), rates);
+  const withTb = insertTranBaoLine(
+    lines,
+    tb
+      ? buildTranBaoChtLine(tb, factor)
+      : {
+          key: "tran-bao",
+          label: LINE_LABELS["tran-bao"],
+          base: 0,
+          baseUnit: "mien",
+          amount: 0,
+          rateNote: formatTranBaoRateNote2027("tiered"),
+        },
+  );
+  const total = withTb.reduce((s, line) => s + line.amount, 0);
   const noteParts = [
     `Cấp CH ${config.storeLevel}`,
     config.chtDeputy ? "CHP 80% đơn giá CHT" : "CHT",
@@ -257,7 +346,7 @@ export function buildChtCommission2027(
     role: "cht",
     name,
     code: "",
-    lines,
+    lines: withTb,
     total,
     note: noteParts.join(" · "),
   };
@@ -267,13 +356,27 @@ export function buildCommissionForecast2027(
   employees: EmployeeSummaryRow[],
   config: CommissionConfig2027,
   asOfDate: string,
+  opts?: {
+    sales?: SalesRow2027[];
+    tranBaoConfig?: TranBaoConfig;
+    tranBaoMode?: TranBaoMonthMode2027;
+  },
 ): CommissionForecast2027 {
+  const mode = opts?.tranBaoMode ?? config.tranBaoMonthMode ?? "tiered";
+  const sales = opts?.sales ?? [];
+  const tbConfig = opts?.tranBaoConfig ?? { productCodes: [] };
+  const tbRows = findTranBaoRows(sales, tbConfig);
+  const tb =
+    tbRows.length > 0
+      ? computeTranBaoCommission2027(tbRows, { asOfDate, mode })
+      : null;
+
   const people = employees
-    .map((row) => buildTvvCommission2027(row, config))
+    .map((row) => buildTvvCommission2027(row, config, tb))
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "vi"));
-  const cht = buildChtCommission2027(employees, config);
+  const cht = buildChtCommission2027(employees, config, tb);
   const grandTotal = people.reduce((s, p) => s + p.total, 0) + (cht?.total ?? 0);
-  return { asOfDate, people, cht, grandTotal };
+  return { asOfDate, people, cht, grandTotal, tranBaoMode: mode };
 }
 
 export function defaultCommissionConfig2027(): CommissionConfig2027 {
@@ -281,3 +384,4 @@ export function defaultCommissionConfig2027(): CommissionConfig2027 {
 }
 
 export type { CommissionConfig2027, CommissionRates2027 };
+export type { TranBaoMonthMode2027 } from "./commission-tran-bao";

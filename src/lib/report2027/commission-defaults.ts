@@ -2,8 +2,10 @@
  * Đơn giá TVV / CHT theo Tờ trình điều chỉnh HH KBL (áp dụng từ T8/2026).
  * Vàng ta = SL × đơn giá + TIEN CONG BAN × %.
  * CHP = 80% đơn giá CHT.
- * Bạc / Trân Bảo TVV: giữ Excel NVBH (ngoài bảng cấp tờ trình).
+ * Bạc: Excel NVBH. Trân Bảo: Excel HH Trân Bảo (đ/miếng × bậc), không dùng tranBaoPerChi.
  */
+
+import type { TranBaoMonthMode2027 } from "./commission-tran-bao";
 
 export type StoreLevel2027 = 1 | 2 | 3 | 4 | 5;
 
@@ -29,7 +31,9 @@ export interface CommissionRates2027 {
   vangTayPct: number;
   /** Hỗn hợp: % DT */
   honHopPct: number;
-  /** Trân Bảo / KGBG: đ / chỉ (Excel; CHT mặc định 0) */
+  /**
+   * @deprecated Trân Bảo tính theo Excel (đ/miếng × bậc). Giữ field để tương thích config cũ.
+   */
   tranBaoPerChi: number;
 }
 
@@ -39,6 +43,10 @@ export interface CommissionConfig2027 {
   chtName: string;
   /** true = Cửa hàng phó (80% đơn giá CHT) */
   chtDeputy: boolean;
+  /**
+   * Trân Bảo: `first` = đơn giá tháng đầu; `tiered` = tháng theo bậc (mặc định).
+   */
+  tranBaoMonthMode: TranBaoMonthMode2027;
   rates: CommissionRates2027;
   ratesCht: CommissionRates2027;
 }
@@ -136,10 +144,10 @@ export const POLICY_CHT_RATES_BY_LEVEL: Record<StoreLevel2027, PolicyCore> = {
   },
 };
 
-/** Bạc & Trân Bảo TVV — Excel NVBH. */
+/** Bạc TVV — Excel NVBH. tranBaoPerChi chỉ còn tương thích UI cũ. */
 export const EXTRA_TVV_RATES_2027 = {
   bacTtPerChi: 2780 / 43,
-  tranBaoPerChi: 50_000,
+  tranBaoPerChi: 0,
 } as const;
 
 export function ratesTvvForStoreLevel2027(level: StoreLevel2027): CommissionRates2027 {
@@ -174,6 +182,7 @@ export function createDefaultCommissionConfig2027(): CommissionConfig2027 {
     storeLevel: level,
     chtName: "",
     chtDeputy: false,
+    tranBaoMonthMode: "tiered",
     rates: ratesTvvForStoreLevel2027(level),
     ratesCht: ratesChtForStoreLevel2027(level),
   };

@@ -130,7 +130,10 @@ export interface PersistedTarget2027 {
   target: TargetData2027;
 }
 
-/** Trân Bảo = các MA HANG đã chọn. Rỗng = chưa cấu hình (không gán Trân Bảo). */
+/**
+ * Trân Bảo: ưu tiên rule BI (24K Quà tặng ∩ Miếng vàng).
+ * `productCodes` đồng bộ tự động từ data (và cho phép bổ sung tay).
+ */
 export interface TranBaoConfig {
   productCodes: string[];
 }

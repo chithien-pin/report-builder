@@ -8,7 +8,9 @@ import type {
   DailyRow2027,
   EmployeeSummaryRow,
   GroupSummaryRow,
+  SalesRow2027,
   TopProductRow,
+  TranBaoConfig,
 } from "@/lib/report2027/types";
 import { cn, formatNumber, formatPctVi, formatVnd } from "@/lib/utils";
 
@@ -26,12 +28,16 @@ export function StoreSummaryTable({
   employees,
   daily,
   products,
+  sales,
+  tranBaoConfig,
 }: {
   rows: GroupSummaryRow[];
   reportDate: string;
   employees: EmployeeSummaryRow[];
   daily: DailyRow2027[];
   products: TopProductRow[];
+  sales: SalesRow2027[];
+  tranBaoConfig: TranBaoConfig;
 }) {
   const total = rows.find((r) => r.groupId === "total");
   const tranBao = rows.find((r) => r.groupId === "tran-bao");
@@ -48,8 +54,11 @@ export function StoreSummaryTable({
       employees,
       daily,
       products,
+      sales,
+      tranBaoConfig,
+      reportDate,
     });
-  }, [selected, employees, daily, products]);
+  }, [selected, employees, daily, products, sales, tranBaoConfig, reportDate]);
 
   function openGroup(row: GroupSummaryRow) {
     setSelected(row);
@@ -110,7 +119,7 @@ export function StoreSummaryTable({
               </p>
             </div>
             <span className="rounded-full bg-coral-soft px-3 py-1 text-xs font-medium text-coral">
-              TB
+              Trân Bảo
             </span>
           </div>
           <div className="grid gap-8 px-5 py-5 sm:grid-cols-2 sm:gap-10">

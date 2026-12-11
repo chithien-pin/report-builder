@@ -104,7 +104,8 @@ function TranBaoConfigForm({
       <DialogHeader>
         <DialogTitle>Cấu hình Trân Bảo</DialogTitle>
         <DialogDescription>
-          Chọn mã hàng thuộc Trân Bảo từ file doanh số (MA HANG + tên hàng).
+          Tự nhận diện BI: Dòng sản phẩm «24K Quà tặng» ∩ CHUNG_LOAI «Miếng vàng». Có thể
+          bổ sung / bỏ mã tay bên dưới.
         </DialogDescription>
       </DialogHeader>
 
@@ -203,7 +204,7 @@ function TranBaoConfigForm({
           disabled={suggestedCodes.length === 0}
           onClick={() => setCodes([...suggestedCodes])}
         >
-          Gợi ý QT24 ∩ Miếng vàng ({suggestedCodes.length})
+          Áp 24K Quà tặng ∩ Miếng vàng ({suggestedCodes.length})
         </Button>
         <div className="flex gap-2">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>

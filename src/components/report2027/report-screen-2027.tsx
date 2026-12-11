@@ -13,7 +13,11 @@ import {
   saveTranBaoConfigApi,
   saveVisitorDay2027,
 } from "@/lib/report2027/api";
-import { suggestDefaultTranBaoCodes } from "@/lib/report2027/classify";
+import {
+  buildAutoTranBaoConfig,
+  sameTranBaoCodes,
+  suggestDefaultTranBaoCodes,
+} from "@/lib/report2027/classify";
 import { buildCommissionForecast2027 } from "@/lib/report2027/commission";
 import { buildReportSnapshot2027 } from "@/lib/report2027/engine";
 import { useReport2027Store } from "@/lib/report2027/store";
@@ -27,6 +31,7 @@ import { EmployeeTable } from "./employee-table";
 import { StoreSummaryTable } from "./store-summary-table";
 import { TopProductsCard } from "./top-products-card";
 import { TranBaoConfigDialog } from "./tran-bao-config-dialog";
+import { TranBaoEmployeeCard } from "./tran-bao-employee-card";
 
 function formatDateVi(iso: string): string {
   const [y, m, d] = iso.split("-");
@@ -125,14 +130,34 @@ export function ReportScreen2027() {
     [sales],
   );
 
+  useEffect(() => {
+    if (!bootstrapped || sales.length === 0) return;
+    const auto = buildAutoTranBaoConfig(sales);
+    if (!auto.productCodes.length) return;
+    if (sameTranBaoCodes(auto.productCodes, tranBaoConfig.productCodes)) return;
+    setTranBaoConfig(auto);
+    void saveTranBaoConfigApi(auto)
+      .then((saved) => setTranBaoConfig(saved))
+      .catch(() => {});
+  }, [
+    bootstrapped,
+    sales,
+    tranBaoConfig.productCodes,
+    setTranBaoConfig,
+  ]);
+
   const commissionForecast = useMemo(() => {
     if (!snapshot || !reportDate) return null;
     return buildCommissionForecast2027(
       snapshot.employees,
       commissionConfig,
       reportDate,
+      {
+        sales,
+        tranBaoConfig,
+      },
     );
-  }, [snapshot, commissionConfig, reportDate]);
+  }, [snapshot, commissionConfig, reportDate, sales, tranBaoConfig]);
 
   const employeeNames = useMemo(
     () => snapshot?.employees.map((e) => e.name) ?? [],
@@ -224,11 +249,14 @@ export function ReportScreen2027() {
             employees={snapshot.employees}
             daily={snapshot.daily}
             products={snapshot.topProducts}
+            sales={sales}
+            tranBaoConfig={tranBaoConfig}
           />
         </div>
 
         <div id="r27-employees" className="scroll-mt-4">
           <EmployeeTable rows={snapshot.employees} reportDate={reportDate} />
+          <TranBaoEmployeeCard rows={snapshot.employees} reportDate={reportDate} />
         </div>
 
         {commissionForecast ? (

@@ -23,8 +23,8 @@ const COLS = [
   { key: "vang-ta", short: "Vàng ta" },
   { key: "y-bst", short: "Ý+BST" },
   { key: "vang-tay", short: "Tây" },
-  { key: "tran-bao", short: "TB" },
   { key: "hon-hop", short: "Hỗn hợp" },
+  { key: "tran-bao", short: "Trân Bảo" },
 ] as const;
 
 function PersonTable({
@@ -111,7 +111,8 @@ export function CommissionForecastCard2027({
           </p>
         </div>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Tờ trình T8/2026 · TVV + CHT · thực đạt (chưa sàn 70% / vượt KPI)
+          Tờ trình T8/2026 · Trân Bảo Excel (
+          {data.tranBaoMode === "first" ? "tháng đầu" : "tháng bậc"})
           {onOpenConfig ? (
             <>
               {" · "}

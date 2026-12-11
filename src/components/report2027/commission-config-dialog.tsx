@@ -27,6 +27,7 @@ import {
   type CommissionRates2027,
   type StoreLevel2027,
 } from "@/lib/report2027/commission-defaults";
+import type { TranBaoMonthMode2027 } from "@/lib/report2027/commission-tran-bao";
 
 function parseNum(raw: string): number {
   const n = Number(String(raw).replace(/\s/g, "").replace(",", "."));
@@ -55,11 +56,6 @@ const TVV_FIELDS: {
     label: "Bạc tích trữ",
     hint: "đ / chỉ · Excel NVBH",
     step: "0.001",
-  },
-  {
-    key: "tranBaoPerChi",
-    label: "Trân Bảo / KGBG",
-    hint: "đ / chỉ · Excel NVBH",
   },
 ];
 
@@ -140,6 +136,7 @@ export function CommissionConfigDialog2027({
         storeLevel: value.storeLevel ?? 5,
         chtName: value.chtName ?? "",
         chtDeputy: value.chtDeputy ?? false,
+        tranBaoMonthMode: value.tranBaoMonthMode ?? "tiered",
         rates: cloneCommissionRates2027(value.rates),
         ratesCht: cloneCommissionRates2027(
           value.ratesCht ?? ratesChtForStoreLevel2027(value.storeLevel ?? 5),
@@ -170,8 +167,8 @@ export function CommissionConfigDialog2027({
         <DialogHeader>
           <DialogTitle>Cấu hình hoa hồng</DialogTitle>
           <DialogDescription>
-            Tờ trình KBL T8/2026 · TVV + CHT theo cấp shop. CHP = 80% đơn giá CHT. Chưa áp
-            sàn 70% / bậc vượt KPI.
+            Tờ trình KBL T8/2026 · TVV + CHT theo cấp shop. Trân Bảo theo Excel (đ/miếng ×
+            bậc). CHP = 80% đơn giá CHT.
           </DialogDescription>
         </DialogHeader>
 
@@ -218,6 +215,27 @@ export function CommissionConfigDialog2027({
               <Label htmlFor="hh-cht-deputy" className="cursor-pointer font-normal">
                 Cửa hàng phó (hưởng 80% đơn giá CHT)
               </Label>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="hh-tb-mode">Trân Bảo — tháng áp dụng HH</Label>
+              <select
+                id="hh-tb-mode"
+                className="flex h-10 w-full cursor-pointer rounded-full border-0 bg-muted px-4 text-sm"
+                value={draft.tranBaoMonthMode ?? "tiered"}
+                onChange={(e) =>
+                  setDraft((p) => ({
+                    ...p,
+                    tranBaoMonthMode: e.target.value as TranBaoMonthMode2027,
+                  }))
+                }
+              >
+                <option value="tiered">Tháng theo bậc (T2+) — đơn giá × bậc SL 1–4</option>
+                <option value="first">Tháng đầu — đơn giá tháng đầu × tỷ lệ cố định</option>
+              </select>
+              <p className="text-[11px] text-muted-foreground">
+                Rule BI: 24K Quà tặng ∩ Miếng vàng. Đơn giá theo bản vị miếng; bậc theo thứ tự
+                bán tích lũy từng TVV.
+              </p>
             </div>
           </div>
 

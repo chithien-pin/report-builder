@@ -1,6 +1,9 @@
 import type { TranBaoConfig } from "./types";
 
-/** Empty until user picks MA HANG (or clicks gợi ý mặc định từ data). */
+/**
+ * Mặc định rỗng — khi upload BI, mã thỏa 24K Quà tặng ∩ Miếng vàng được auto-apply.
+ * Classify vẫn nhận diện theo rule dù config chưa sync.
+ */
 export const DEFAULT_TRAN_BAO_CONFIG: TranBaoConfig = {
   productCodes: [],
 };

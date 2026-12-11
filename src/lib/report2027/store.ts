@@ -122,18 +122,22 @@ export const useReport2027Store = create<Report2027State>()(
     }),
     {
       name: "reportbtmh-bao-cao-2027",
-      version: 7,
+      version: 8,
       migrate: (persisted, version) => {
         const state = persisted as {
           tranBaoConfig?: { productCodes?: string[]; productLines?: string[] };
           visitorGroups?: Record<string, VisitorGroupCounts2027>;
-          commissionConfig?: CommissionConfig2027 & { ratesCht?: CommissionConfig2027["ratesCht"] };
+          commissionConfig?: CommissionConfig2027 & {
+            ratesCht?: CommissionConfig2027["ratesCht"];
+            tranBaoMonthMode?: CommissionConfig2027["tranBaoMonthMode"];
+          };
         };
         if (!state.tranBaoConfig || !Array.isArray(state.tranBaoConfig.productCodes)) {
           state.tranBaoConfig = { ...DEFAULT_TRAN_BAO_CONFIG };
         }
         if (!state.visitorGroups) state.visitorGroups = {};
         // v7: thêm hoa hồng CHT theo tờ trình T8/2026
+        // v8: Trân Bảo Excel (tháng bậc) — bỏ flat đ/chỉ
         if (
           version < 7 ||
           !state.commissionConfig?.rates?.vangTtPerChi ||
@@ -147,7 +151,12 @@ export const useReport2027Store = create<Report2027State>()(
           if (state.commissionConfig?.chtDeputy != null) {
             next.chtDeputy = state.commissionConfig.chtDeputy;
           }
+          if (state.commissionConfig?.tranBaoMonthMode) {
+            next.tranBaoMonthMode = state.commissionConfig.tranBaoMonthMode;
+          }
           state.commissionConfig = next;
+        } else if (!state.commissionConfig.tranBaoMonthMode) {
+          state.commissionConfig.tranBaoMonthMode = "tiered";
         }
         return persisted as typeof initial;
       },

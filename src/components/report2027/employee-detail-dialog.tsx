@@ -12,6 +12,8 @@ import {
   buildTvvCommission2027,
   type CommissionPerson2027,
 } from "@/lib/report2027/commission";
+import { computeTranBaoCommission2027 } from "@/lib/report2027/commission-tran-bao";
+import { matchesTranBao } from "@/lib/report2027/classify";
 import { useReport2027Store } from "@/lib/report2027/store";
 import {
   ALL_GROUP_IDS,
@@ -29,11 +31,13 @@ function formatDateVi(iso: string): string {
 
 function formatCommissionBase(line: {
   base: number;
-  baseUnit: "chi" | "vnd";
+  baseUnit: "chi" | "vnd" | "mien";
   baseLabel?: string;
 }): string {
   if (line.baseLabel) return line.baseLabel;
-  return line.baseUnit === "vnd" ? formatVnd(line.base) : `${formatNumber(line.base)} chỉ`;
+  if (line.baseUnit === "vnd") return formatVnd(line.base);
+  if (line.baseUnit === "mien") return `${formatNumber(line.base)} miếng`;
+  return `${formatNumber(line.base)} chỉ`;
 }
 
 function EmployeeCommissionSection({ row }: { row: CommissionPerson2027 }) {
@@ -101,10 +105,20 @@ export function EmployeeDetailDialog2027({
   onOpenChange: (open: boolean) => void;
 }) {
   const commissionConfig = useReport2027Store((s) => s.commissionConfig);
+  const sales = useReport2027Store((s) => s.sales);
+  const tranBaoConfig = useReport2027Store((s) => s.tranBaoConfig);
 
   if (!row) return null;
 
-  const commission = buildTvvCommission2027(row, commissionConfig);
+  const tbRows = sales.filter((r) => matchesTranBao(r, tranBaoConfig));
+  const tb =
+    tbRows.length > 0
+      ? computeTranBaoCommission2027(tbRows, {
+          asOfDate: reportDate,
+          mode: commissionConfig.tranBaoMonthMode ?? "tiered",
+        })
+      : null;
+  const commission = buildTvvCommission2027(row, commissionConfig, tb);
   const totalSlKh = ALL_GROUP_IDS.reduce((s, id) => s + row.groups[id].slKh, 0);
   const totalTargetSlKh = ALL_GROUP_IDS.reduce((s, id) => s + row.groups[id].targetSlKh, 0);
   const totalSlPayroll = ALL_GROUP_IDS.reduce((s, id) => s + row.groups[id].slPayroll, 0);

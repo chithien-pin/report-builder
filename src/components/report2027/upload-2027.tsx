@@ -10,10 +10,12 @@ import {
   fetchSavedTarget2027,
   fetchTranBaoConfig,
   loadSalesDataset2027,
+  saveTranBaoConfigApi,
   uploadSalesDataset2027,
   uploadTarget2027,
   type SalesDatasetPayload,
 } from "@/lib/report2027/api";
+import { buildAutoTranBaoConfig } from "@/lib/report2027/classify";
 import { useReport2027Store } from "@/lib/report2027/store";
 import type { SalesDatasetMeta2027 } from "@/lib/report2027/types";
 import { cn } from "@/lib/utils";
@@ -168,8 +170,15 @@ export function Upload2027() {
         storeCode: dataset.meta.storeCode,
         productCatalog: dataset.productCatalog,
       });
+      const auto = buildAutoTranBaoConfig(dataset.sales);
+      if (auto.productCodes.length) {
+        setTranBaoConfig(auto);
+        void saveTranBaoConfigApi(auto)
+          .then((saved) => setTranBaoConfig(saved))
+          .catch(() => {});
+      }
     },
-    [setSales],
+    [setSales, setTranBaoConfig],
   );
 
   const ensureTarget = useCallback(async () => {
